@@ -139,6 +139,7 @@ export function BacklogModal({
       recommendedMinutes: parseMinutes(values.recommendedMinutes),
       maxMinutes: parseMinutes(values.maxMinutes),
       note: editing?.note ?? "",
+      spentMinutes: editing?.spentMinutes ?? 0,
       snoozeUntil: editing?.snoozeUntil ?? null,
       isDone: editing?.isDone ?? false,
       isPostponed: editing?.isPostponed ?? false,

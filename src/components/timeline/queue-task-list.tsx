@@ -6,36 +6,22 @@ import { useBacklogStore } from "@/lib/stores/backlog-store";
 import { useDayStore } from "@/lib/stores/day-store";
 import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
 import { cn } from "@/lib/utils";
-import { omit } from "lodash";
 import { Check, Pencil, RotateCcw, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { RadialTimePicker } from "./radial-time-picker";
-import { buildTimeScale, minutesAtDistance } from "./radial-time-scale";
-import { useRadialPicker } from "./use-radial-picker";
-
-// After logging time the row fades; the task leaves the queue when this passes.
-const KICK_DELAY_MS = 5000;
+import { SliderTimePicker } from "./slider-time-picker";
+import { buildSliderScale, valueAfterDrag } from "./slider-time-scale";
+import { usePressDrag } from "./use-press-drag";
 
 type RowProps = {
   task: BacklogTask;
-  // Minutes logged on this row while it is waiting to be kicked, else null.
-  loggedMinutes: number | null;
-  onLog: (task: BacklogTask, minutes: number) => void;
-  onUndoLog: (task: BacklogTask) => void;
   onEdit: (task: BacklogTask) => void;
 };
 
-function QueueTaskRow({
-  task,
-  loggedMinutes,
-  onLog,
-  onUndoLog,
-  onEdit,
-}: RowProps) {
+function QueueTaskRow({ task, onEdit }: RowProps) {
   const updateTask = useBacklogStore((s) => s.updateTask);
   const dequeue = useBacklogStore((s) => s.dequeue);
   const enqueue = useBacklogStore((s) => s.enqueue);
-  const faded = loggedMinutes !== null;
+  const setSpent = useBacklogStore((s) => s.setSpent);
+  const logTime = useDayStore((s) => s.logTime);
 
   // Done tasks leave the queue (the store does that) and wait in the backlog's
   // done list until the next new day.
@@ -52,15 +38,33 @@ function QueueTaskRow({
     );
   };
 
-  const { session, begin } = useRadialPicker((distance) => {
-    const minutes = minutesAtDistance(distance, buildTimeScale(task));
-    if (minutes !== null) onLog(task, minutes);
+  // The slider sets the task's new total; today's total moves by the change.
+  // The task stays queued so a big task can be advanced iteration by iteration.
+  const { session, begin } = usePressDrag((dx, dy) => {
+    const total = valueAfterDrag(dx, dy, buildSliderScale(task));
+    const delta = total === null ? 0 : total - task.spentMinutes;
+    if (total === null || delta === 0) return;
+    const previous = task.spentMinutes;
+    setSpent(task.id, total);
+    logTime(delta);
+    showUndoNotification(
+      `log-${task.id}`,
+      `"${task.name}" ${delta > 0 ? "+" : "−"}${formatMinutes(Math.abs(delta))} (${formatMinutes(total)} total)`,
+      () => {
+        setSpent(task.id, previous);
+        logTime(-delta);
+      },
+      "bottom-left"
+    );
   });
 
   const estimates = [task.recommendedMinutes, task.maxMinutes]
     .filter((m): m is number => m !== null)
     .map(formatMinutes)
     .join(" / ");
+  const plan = task.recommendedMinutes ?? task.maxMinutes;
+  const overMax =
+    task.maxMinutes !== null && task.spentMinutes > task.maxMinutes;
 
   // Same as postponing in the backlog; leaves the queue the same way.
   const postpone = () => {
@@ -81,22 +85,19 @@ function QueueTaskRow({
       <button
         type="button"
         title={estimates ? `rec / max: ${estimates}` : undefined}
-        onPointerDown={(e) => {
-          // Pressing a faded name again takes the logged time back.
-          if (faded) onUndoLog(task);
-          else begin(e);
-        }}
-        className={cn(
-          "flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none",
-          "transition-opacity",
-          faded && "opacity-35"
-        )}
+        onPointerDown={begin}
+        className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none"
       >
-        <span className="font-mono text-muted-foreground">#{task.id}</span>
         <span className="truncate">{task.name}</span>
-        {faded && (
-          <span className="ml-auto pl-2 font-mono text-xs text-muted-foreground">
-            {formatMinutes(loggedMinutes)}
+        {task.spentMinutes > 0 && (
+          <span
+            className={cn(
+              "ml-auto pl-2 font-mono text-xs whitespace-nowrap",
+              overMax ? "text-red-500" : "text-muted-foreground"
+            )}
+          >
+            {formatMinutes(task.spentMinutes)}
+            {plan !== null && ` / ${formatMinutes(plan)}`}
           </span>
         )}
       </button>
@@ -145,13 +146,7 @@ function QueueTaskRow({
         </div>
       </div>
 
-      {session && (
-        <RadialTimePicker
-          origin={session.origin}
-          pointer={session.pointer}
-          task={task}
-        />
-      )}
+      {session && <SliderTimePicker session={session} task={task} />}
     </div>
   );
 }
@@ -162,56 +157,6 @@ type Props = {
 };
 
 export function QueueTaskList({ tasks, onEdit }: Props) {
-  const dequeue = useBacklogStore((s) => s.dequeue);
-  const logTime = useDayStore((s) => s.logTime);
-  const unlogTime = useDayStore((s) => s.unlogTime);
-
-  const [logged, setLogged] = useState<Record<number, number>>({});
-  const loggedRef = useRef(logged);
-  const timers = useRef(new Map<number, number>());
-
-  useEffect(() => {
-    loggedRef.current = logged;
-  }, [logged]);
-
-  const clearPending = useCallback((taskId: number) => {
-    window.clearTimeout(timers.current.get(taskId));
-    timers.current.delete(taskId);
-    setLogged((current) => omit(current, taskId));
-  }, []);
-
-  const handleLog = (task: BacklogTask, minutes: number) => {
-    logTime(minutes);
-    setLogged((current) => ({ ...current, [task.id]: minutes }));
-    timers.current.set(
-      task.id,
-      window.setTimeout(() => {
-        timers.current.delete(task.id);
-        dequeue(task.id);
-        clearPending(task.id);
-      }, KICK_DELAY_MS)
-    );
-  };
-
-  const handleUndo = (task: BacklogTask) => {
-    const minutes = loggedRef.current[task.id];
-    if (minutes === undefined) return;
-    unlogTime(minutes);
-    clearPending(task.id);
-  };
-
-  // Leaving the view must not strand a logged task in the queue.
-  useEffect(() => {
-    const pendingTimers = timers.current;
-    return () => {
-      for (const [taskId, timer] of pendingTimers) {
-        window.clearTimeout(timer);
-        useBacklogStore.getState().dequeue(taskId);
-      }
-      pendingTimers.clear();
-    };
-  }, []);
-
   if (tasks.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -223,14 +168,7 @@ export function QueueTaskList({ tasks, onEdit }: Props) {
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       {tasks.map((task) => (
-        <QueueTaskRow
-          key={task.id}
-          task={task}
-          loggedMinutes={logged[task.id] ?? null}
-          onLog={handleLog}
-          onUndoLog={handleUndo}
-          onEdit={onEdit}
-        />
+        <QueueTaskRow key={task.id} task={task} onEdit={onEdit} />
       ))}
     </div>
   );

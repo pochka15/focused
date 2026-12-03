@@ -7,6 +7,8 @@ import {
 } from "@/lib/day/day-utils";
 import { useDayStore } from "@/lib/stores/day-store";
 import { cn } from "@/lib/utils";
+import { useSoonEvent } from "@/lib/timeline/use-soon-event";
+import { CalendarClock } from "lucide-react";
 import { useState } from "react";
 
 const markStyles = "size-3 border border-foreground/70";
@@ -19,6 +21,7 @@ export function IterationBar() {
   const progress = useDayStore((s) => s.progressMinutes);
   const setMinutes = useDayStore((s) => s.setIterationMinutes);
   const [editing, setEditing] = useState(false);
+  const soon = useSoonEvent();
 
   const boxes = Math.floor(minutes / ITERATION_ADD);
   const circles = Math.floor((minutes % ITERATION_ADD) / ITERATION_STEP);
@@ -72,6 +75,19 @@ export function IterationBar() {
         >
           {formatIterationLabel(minutes)}
         </button>
+      )}
+      {soon && (
+        <CalendarClock
+          aria-label={`Event soon: ${soon.event.rawTime} ${soon.event.name}`}
+          className={cn(
+            "size-3.5",
+            soon.minutesUntil <= 10
+              ? "text-orange-500"
+              : "text-muted-foreground"
+          )}
+        >
+          <title>{`${soon.event.rawTime} ${soon.event.name}`}</title>
+        </CalendarClock>
       )}
     </div>
   );

@@ -3,12 +3,12 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 
 type Point = { x: number; y: number };
 
-export type RadialSession = { origin: Point; pointer: Point };
+export type DragSession = { origin: Point; pointer: Point };
 
-// Press-and-hold gesture: the press point becomes the wheel's center, the
-// release reports how far the pointer travelled from it. Escape cancels.
-export const useRadialPicker = (onRelease: (distance: number) => void) => {
-  const [session, setSession] = useState<RadialSession | null>(null);
+// Press-and-hold gesture: reports the pointer's travel from the press point
+// on release. Escape, blur or a pointer cancel aborts without a release.
+export const usePressDrag = (onRelease: (dx: number, dy: number) => void) => {
+  const [session, setSession] = useState<DragSession | null>(null);
   const originRef = useRef<Point | null>(null);
   const onReleaseRef = useRef(onRelease);
 
@@ -31,9 +31,7 @@ export const useRadialPicker = (onRelease: (distance: number) => void) => {
       const origin = originRef.current;
       stop();
       if (origin) {
-        onReleaseRef.current(
-          Math.hypot(e.clientX - origin.x, e.clientY - origin.y)
-        );
+        onReleaseRef.current(e.clientX - origin.x, e.clientY - origin.y);
       }
     };
     const key = (e: KeyboardEvent) => {

@@ -15,6 +15,8 @@ export type BacklogTask = {
   maxMinutes: number | null;
   // Short free-text comment rendered next to the task on the timeline.
   note: string;
+  // Total minutes logged on this task across iterations.
+  spentMinutes: number;
 };
 
 type BacklogState = {
@@ -29,6 +31,7 @@ type BacklogState = {
   enqueue: (id: number) => void;
   dequeue: (id: number) => void;
   toggleQueue: (id: number) => void;
+  setSpent: (id: number, minutes: number) => void;
 };
 
 export const useBacklogStore = create<BacklogState>()(
@@ -75,10 +78,15 @@ export const useBacklogStore = create<BacklogState>()(
             ? state.queue.filter((qid) => qid !== id)
             : [...state.queue, id];
         }),
+      setSpent: (id, minutes) =>
+        set((state) => {
+          const task = state.tasks.find((t) => t.id === id);
+          if (task) task.spentMinutes = Math.max(0, minutes);
+        }),
     })),
     {
       name: "backlog-storage",
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         nextId: state.nextId,
@@ -94,6 +102,13 @@ export const useBacklogStore = create<BacklogState>()(
             recommendedMinutes: task.recommendedMinutes ?? null,
             maxMinutes: task.maxMinutes ?? null,
             note: task.note ?? "",
+          }));
+        }
+        if (version < 3) {
+          // v3: per-task spent time added.
+          state.tasks = (state.tasks ?? []).map((task) => ({
+            ...task,
+            spentMinutes: task.spentMinutes ?? 0,
           }));
         }
         if (version < 1) {
