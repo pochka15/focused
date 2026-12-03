@@ -7,32 +7,25 @@ import type { Dispatch, SetStateAction } from "react";
 type Params = {
   modalOpen: boolean;
   sectionTasks: BacklogTask[];
-  // Index in sectionTasks where each section begins.
-  sectionStarts: number[];
   sectionsWindow: UiWindow;
   setSectionsWindow: Dispatch<SetStateAction<UiWindow>>;
-  openModal: (task?: BacklogTask) => void;
+  openModal: () => void;
+  editTask: (task: BacklogTask) => void;
   postponeTask: (taskId: number) => void;
   toggleQueue: (taskId: number) => void;
-};
-
-const findSectionIdx = (starts: number[], cursor: number): number => {
-  let idx = 0;
-  starts.forEach((start, i) => {
-    if (start <= cursor) idx = i;
-  });
-  return idx;
+  changeTab: (delta: 1 | -1) => void;
 };
 
 export function useBacklogShortcuts({
   modalOpen,
   sectionTasks,
-  sectionStarts,
   sectionsWindow,
   setSectionsWindow,
   openModal,
+  editTask,
   postponeTask,
   toggleQueue,
+  changeTab,
 }: Params) {
   const bh = BACKLOG_SHORTCUTS;
 
@@ -50,11 +43,14 @@ export function useBacklogShortcuts({
         return true;
       }
       if (key === bh.newTask) {
+        event.preventDefault();
         openModal();
         return true;
       }
       if (key === bh.edit) {
-        if (task) openModal(task);
+        // The editor autofocuses the name; without this the "e" lands in it.
+        event.preventDefault();
+        if (task) editTask(task);
         return true;
       }
       if (key === bh.postpone) {
@@ -81,21 +77,15 @@ export function useBacklogShortcuts({
         return true;
       }
 
-      const direction = key === bh.shiftDown ? 1 : key === bh.shiftUp ? -1 : 0;
-      if (!direction) return false;
-
-      const sectionIdx = findSectionIdx(sectionStarts, cursor);
-      const currentStart = sectionStarts[sectionIdx] ?? 0;
-      const target =
-        direction === 1
-          ? sectionStarts[sectionIdx + 1]
-          : cursor > currentStart
-            ? currentStart
-            : sectionStarts[sectionIdx - 1];
-      if (target !== undefined) {
-        setSectionsWindow((w) => W.withCursor(w, target));
+      if (key === bh.tabNext) {
+        changeTab(1);
+        return true;
       }
-      return true;
+      if (key === bh.tabPrev) {
+        changeTab(-1);
+        return true;
+      }
+      return false;
     },
   });
 }

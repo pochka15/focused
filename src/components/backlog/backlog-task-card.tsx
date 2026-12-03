@@ -11,6 +11,8 @@ import {
 import { formatMinutes } from "@/lib/day/day-utils";
 import { SNOOZE_PRESETS } from "@/lib/backlog/snooze-presets";
 import { isTaskSnoozed } from "@/lib/backlog/backlog-task-utils";
+import { taskFacts } from "@/lib/backlog/task-tags";
+import type { Suggestion } from "@/lib/planning/planning-types";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { cn, tw } from "@/lib/utils";
 import {
@@ -39,6 +41,8 @@ type Props = {
   isSelected: boolean;
   // Queued tasks show up in the timeline's focus list.
   isQueued?: boolean;
+  // A delayed task whose time has come: time to start it.
+  isReady?: boolean;
   cardRef: (el: HTMLDivElement | null) => void;
   onSelect: () => void;
   onEdit: () => void;
@@ -47,6 +51,10 @@ type Props = {
   onSnooze?: (minutes: number) => void;
   onClearSnooze?: () => void;
   onDelete?: () => void;
+  // What the agent suggests for this task, if anything still applies.
+  suggestion?: Suggestion;
+  onAcceptSuggestion?: () => void;
+  onDismissSuggestion?: () => void;
 };
 
 const stop =
@@ -60,6 +68,7 @@ export function BacklogTaskCard({
   task,
   isSelected,
   isQueued = false,
+  isReady: ready = false,
   cardRef,
   onSelect,
   onEdit,
@@ -68,8 +77,12 @@ export function BacklogTaskCard({
   onSnooze,
   onClearSnooze,
   onDelete,
+  suggestion,
+  onAcceptSuggestion,
+  onDismissSuggestion,
 }: Props) {
   const snoozed = isTaskSnoozed(task);
+  const facts = taskFacts(task);
 
   return (
     <div
@@ -83,10 +96,7 @@ export function BacklogTaskCard({
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-sm font-medium">
-            <span className="font-mono text-muted-foreground">#{task.id}</span>{" "}
-            {task.name}
-          </p>
+          <p className="text-sm font-medium">{task.name}</p>
           {isQueued && (
             <Badge>
               <ListChecks data-icon="inline-start" />
@@ -94,18 +104,48 @@ export function BacklogTaskCard({
             </Badge>
           )}
         </div>
-        {(task.recommendedMinutes !== null || task.maxMinutes !== null) && (
-          <p className="font-mono text-xs text-muted-foreground">
-            {[task.recommendedMinutes, task.maxMinutes]
-              .filter((m): m is number => m !== null)
-              .map(formatMinutes)
-              .join(" – ")}
+        {(task.tags.trim() !== "" || ready) && (
+          <p className="flex flex-wrap items-baseline gap-x-3 font-mono text-xs text-muted-foreground">
+            {task.tags.trim() !== "" && <span>{task.tags}</span>}
+            {facts.remainingMinutes !== null && (
+              <span>{formatMinutes(facts.remainingMinutes)} left</span>
+            )}
+            {ready && (
+              <span className="text-orange-500">
+                ready since{" "}
+                {new Date(task.snoozeUntil!).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            )}
           </p>
         )}
         {task.description && (
           <p className="text-xs wrap-break-word text-muted-foreground">
             {truncateLinks(task.description)}
           </p>
+        )}
+        {suggestion && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>AI: {suggestion.why}</span>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={stop(() => onAcceptSuggestion?.())}
+            >
+              {suggestion.kind === "postpone"
+                ? "Postpone"
+                : `Add ${suggestion.value}`}
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={stop(() => onDismissSuggestion?.())}
+            >
+              Dismiss
+            </Button>
+          </div>
         )}
         {snoozed && (
           <div className="flex flex-wrap gap-3">

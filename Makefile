@@ -1,3 +1,5 @@
+.PHONY: start check-formatting format build build-and-run typecheck lint lint-fix check fix server server-test
+
 start:
 	pnpm dev
 
@@ -25,3 +27,9 @@ lint-fix:
 check: check-formatting lint typecheck
 
 fix: format lint-fix
+
+server:
+	cd server && go run .
+
+server-test:
+	cd server && go test ./...

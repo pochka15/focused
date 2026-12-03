@@ -33,6 +33,7 @@ const TIMELINE_SHORTCUTS_SECTION = {
     `${TIMELINE_SHORTCUTS.addIteration}/${TIMELINE_SHORTCUTS.subtractIteration}: iteration progress +1 / −1 box`,
     `${TIMELINE_SHORTCUTS.openNotes}: open notes`,
     `${TIMELINE_SHORTCUTS.quickNote}: quick note`,
+    `${TIMELINE_SHORTCUTS.sync}: sync with the planning server`,
     "hold task name, release on a ring: log time",
   ],
 };
@@ -45,7 +46,7 @@ const BACKLOG_SHORTCUTS_SECTION = {
     `${BACKLOG_SHORTCUTS.postpone}: postpone`,
     `${BACKLOG_SHORTCUTS.toggleQueue}/Enter: add to / remove from queue`,
     `${BACKLOG_SHORTCUTS.taskDown}/${BACKLOG_SHORTCUTS.taskUp}/${BACKLOG_SHORTCUTS.taskFirst}/${BACKLOG_SHORTCUTS.taskLast}: task nav`,
-    `${BACKLOG_SHORTCUTS.shiftDown}/${BACKLOG_SHORTCUTS.shiftUp}: next/prev section`,
+    `${BACKLOG_SHORTCUTS.tabPrev}/${BACKLOG_SHORTCUTS.tabNext}: prev/next tab`,
   ],
 };
 

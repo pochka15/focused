@@ -35,9 +35,7 @@ const TaskRow = ({
 }) => (
   <div className={rowStyles}>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <p className="truncate text-sm text-muted-foreground">
-        <span className="font-mono">#{task.id}</span> {task.name}
-      </p>
+      <p className="truncate text-sm text-muted-foreground">{task.name}</p>
       <div className="flex flex-wrap gap-3">{badges}</div>
     </div>
     <div className="flex shrink-0 items-center gap-1">{actions}</div>
@@ -83,13 +81,7 @@ export function BacklogPostponedOrDone({
                 <TaskRow
                   key={task.id}
                   task={task}
-                  badges={
-                    <>
-                      {task.tag.trim() && (
-                        <Badge variant="secondary">{task.tag}</Badge>
-                      )}
-                    </>
-                  }
+                  badges={<></>}
                   actions={
                     <>
                       <Button
@@ -126,9 +118,6 @@ export function BacklogPostponedOrDone({
                         <Check data-icon="inline-start" />
                         done
                       </Badge>
-                      {task.tag.trim() && (
-                        <Badge variant="secondary">{task.tag}</Badge>
-                      )}
                     </>
                   }
                   actions={<DeleteButton onClick={() => onDelete(task)} />}

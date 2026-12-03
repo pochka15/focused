@@ -9,46 +9,75 @@ const WARN_ELAPSED = 0.8;
 const TICK_MS = 30_000;
 
 export function DayBattery() {
-  const startedAt = useDayStore((s) => s.startedAt);
+  const startTime = useDayStore((s) => s.startTime);
+  const setStartTime = useDayStore((s) => s.setStartTime);
   const endTime = useDayStore((s) => s.endTime);
   const setEndTime = useDayStore((s) => s.setEndTime);
   const [now, setNow] = useState(() => Date.now());
-  const [editing, setEditing] = useState(false);
+  // The times when editing began, so Escape can put them back; null when
+  // not editing.
+  const [editing, setEditing] = useState<{
+    startTime: string;
+    endTime: string;
+  } | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
     return () => window.clearInterval(timer);
   }, []);
 
-  const remaining = getRemainingFraction(startedAt, endTime, now);
+  const remaining = getRemainingFraction(startTime, endTime, now);
   const warn = 1 - remaining >= WARN_ELAPSED;
 
   if (editing) {
+    const commit = (input: HTMLInputElement, apply: (time: string) => void) => {
+      if (input.value) apply(input.value);
+    };
+    const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") setEditing(null);
+      if (e.key === "Escape") {
+        // Changes are applied while typing; Escape undoes them.
+        setStartTime(editing.startTime);
+        setEndTime(editing.endTime);
+        setEditing(null);
+      }
+      e.stopPropagation();
+    };
     return (
-      <Input
-        type="time"
-        autoFocus
-        aria-label="Finish time for today"
-        defaultValue={endTime}
-        className="h-6 w-28 text-xs"
+      <div
+        className="flex items-center gap-1"
         onBlur={(e) => {
-          if (e.currentTarget.value) setEndTime(e.currentTarget.value);
-          setEditing(false);
+          // Stay open while focus moves between the two fields.
+          if (!e.currentTarget.contains(e.relatedTarget)) setEditing(null);
         }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-          if (e.key === "Escape") setEditing(false);
-          e.stopPropagation();
-        }}
-      />
+      >
+        <Input
+          type="time"
+          autoFocus
+          aria-label="Start time for today"
+          defaultValue={startTime}
+          className="h-6 w-24 text-xs"
+          onChange={(e) => commit(e.currentTarget, setStartTime)}
+          onKeyDown={onKeyDown}
+        />
+        <span className="text-xs text-muted-foreground">–</span>
+        <Input
+          type="time"
+          aria-label="Finish time for today"
+          defaultValue={endTime}
+          className="h-6 w-24 text-xs"
+          onChange={(e) => commit(e.currentTarget, setEndTime)}
+          onKeyDown={onKeyDown}
+        />
+      </div>
     );
   }
 
   return (
     <button
       type="button"
-      aria-label="Time left today. Click to set the finish time"
-      onClick={() => setEditing(true)}
+      aria-label="Time left today. Click to set the start and finish times"
+      onClick={() => setEditing({ startTime, endTime })}
       className="flex items-center gap-2"
     >
       <span className="h-3 w-[150px] border border-foreground/40 p-px">

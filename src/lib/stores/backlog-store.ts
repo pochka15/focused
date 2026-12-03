@@ -6,15 +6,15 @@ export type BacklogTask = {
   id: number;
   name: string;
   description: string;
-  tag: string;
   snoozeUntil: string | null;
   isDone: boolean;
   isPostponed: boolean;
-  // Time estimates in minutes, shown as rings on the timeline time picker.
-  recommendedMinutes: number | null;
-  maxMinutes: number | null;
   // Short free-text comment rendered next to the task on the timeline.
   note: string;
+  // Raw tag line, e.g. "feature 4h ch-1". Everything else is derived from it.
+  tags: string;
+  // Hints for the AI only; never shown on the timeline.
+  tackle: string;
   // Total minutes logged on this task across iterations.
   spentMinutes: number;
 };
@@ -86,7 +86,7 @@ export const useBacklogStore = create<BacklogState>()(
     })),
     {
       name: "backlog-storage",
-      version: 3,
+      version: 6,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         nextId: state.nextId,
@@ -99,8 +99,6 @@ export const useBacklogStore = create<BacklogState>()(
           // v2: time estimates and timeline note added.
           state.tasks = (state.tasks ?? []).map((task) => ({
             ...task,
-            recommendedMinutes: task.recommendedMinutes ?? null,
-            maxMinutes: task.maxMinutes ?? null,
             note: task.note ?? "",
           }));
         }
@@ -123,6 +121,36 @@ export const useBacklogStore = create<BacklogState>()(
             const copy = { ...task };
             delete copy.isNext;
             return copy;
+          });
+        }
+        if (version < 4) {
+          // v4: tag line and tackle replace the minute estimates; tasks start
+          // clean and land in the inbox.
+          state.tasks = (state.tasks ?? []).map((task) => {
+            const legacy = task as BacklogTask & {
+              recommendedMinutes?: number | null;
+              maxMinutes?: number | null;
+            };
+            const rest = { ...legacy };
+            delete rest.recommendedMinutes;
+            delete rest.maxMinutes;
+            return { ...rest, tags: "", tackle: "" };
+          });
+        }
+        if (version < 5) {
+          // v5: the category tag is gone; tabs and tag words replace it.
+          state.tasks = (state.tasks ?? []).map((task) => {
+            const rest = { ...task } as BacklogTask & { tag?: string };
+            delete rest.tag;
+            return rest;
+          });
+        }
+        if (version < 6) {
+          // v6: in-/at-/w- are one delay now; no separate deadline.
+          state.tasks = (state.tasks ?? []).map((task) => {
+            const rest = { ...task } as BacklogTask & { dueAt?: string | null };
+            delete rest.dueAt;
+            return rest;
           });
         }
         return state as BacklogState;

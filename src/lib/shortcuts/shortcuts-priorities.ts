@@ -8,6 +8,8 @@ export const shortcutsPriorities = {
   // Modals (absorb all keys when open)
   eventModal: next(),
   backlogModal: next(),
+  // Inline edit of a backlog card (absorbs all keys while typing)
+  backlogEdit: next(),
   // Views
   notificationsView: next(),
   timelineNotes: next(),

@@ -1,3 +1,4 @@
+import { taskFacts } from "@/lib/backlog/task-tags";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 
 export const SLIDER_STEP = 15;
@@ -6,10 +7,10 @@ export const PX_PER_STEP = 24;
 // Moving this far up or down cancels the gesture.
 export const CANCEL_DISTANCE_PX = 90;
 
-const DEFAULT_RECOMMENDED = 30;
-
 export type SliderScale = {
-  recommended: number;
+  // End of the next round (green), or null when the task is not sliced.
+  target: number | null;
+  // The task's total (orange); going past it turns the label red.
   max: number;
   // Minutes at the right end of the bar.
   top: number;
@@ -18,18 +19,20 @@ export type SliderScale = {
 };
 
 const ceilTo = (value: number, step: number) => Math.ceil(value / step) * step;
+const UNSIZED_ROOM_MINUTES = 60;
 
 export const buildSliderScale = (
-  task: Pick<BacklogTask, "recommendedMinutes" | "maxMinutes" | "spentMinutes">
+  task: Pick<BacklogTask, "tags" | "spentMinutes">
 ): SliderScale => {
-  const recommended = task.recommendedMinutes ?? DEFAULT_RECOMMENDED;
-  const max = Math.max(task.maxMinutes ?? recommended * 2, recommended);
+  const { totalMinutes, chunkMinutes } = taskFacts(task);
   const start = task.spentMinutes;
+  const max = totalMinutes ?? Math.max(UNSIZED_ROOM_MINUTES, start + 30);
+  const target = chunkMinutes ? Math.min(max, start + chunkMinutes) : null;
   const top = Math.max(
     ceilTo(max * 1.25, SLIDER_STEP),
     ceilTo(start + 60, SLIDER_STEP)
   );
-  return { recommended, max, top, start };
+  return { target, max, top, start };
 };
 
 export const barWidth = (scale: SliderScale): number =>

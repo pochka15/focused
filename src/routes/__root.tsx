@@ -30,6 +30,7 @@ import {
   Sun,
   type LucideIcon,
 } from "lucide-react";
+import { useServerSync } from "@/lib/planning/use-server-sync";
 import { ShortcutsHover } from "../components/shell/shortcuts-hover.tsx";
 import { resetNotificationTimes } from "@/lib/notifications/notifications-utils.ts";
 
@@ -181,8 +182,14 @@ const NavbarContents = () => {
   );
 };
 
+const ServerSync = () => {
+  useServerSync();
+  return null;
+};
+
 const RootLayout = () => (
   <ThemeProvider defaultTheme="dark">
+    <ServerSync />
     <TooltipProvider delay={300}>
       <Toaster position="bottom-right" offset={{ left: 64 }} />
       <ShortcutsProvider>

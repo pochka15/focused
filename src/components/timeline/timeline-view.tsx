@@ -13,6 +13,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SyncButton } from "@/components/shell/sync-button";
 import { DayBattery } from "./day-battery";
 import { EventModal } from "./event-modal";
 import { IterationBar } from "./iteration-bar";
@@ -125,7 +126,7 @@ export function TimelineView() {
             const id = consumeNextId();
             addTask({ id, ...values });
             toast.success("Added to inbox", {
-              description: `#${id} ${values.name}`,
+              description: values.name,
             });
           }
           closeBacklogModal();
@@ -143,7 +144,8 @@ export function TimelineView() {
         editing={editingEvent}
       />
 
-      <div className="absolute top-0 right-0 z-10 flex items-center">
+      <div className="absolute top-0 right-0 z-10 flex items-center gap-1">
+        <SyncButton />
         <DayBattery />
       </div>
 

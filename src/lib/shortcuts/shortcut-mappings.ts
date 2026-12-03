@@ -20,6 +20,7 @@ export const TIMELINE_SHORTCUTS = {
   addIteration: "i",
   subtractIteration: "shift+I",
   quickNote: "cmd+k",
+  sync: "p",
 } as const;
 
 export const BACKLOG_SHORTCUTS = {
@@ -35,15 +36,14 @@ export const BACKLOG_SHORTCUTS = {
   taskUpArrow: "ArrowUp",
   taskFirst: "g",
   taskLast: "shift+G",
-  // Jump between sections.
-  shiftDown: "shift+J",
-  shiftUp: "shift+K",
+  // Switch tabs.
+  tabNext: "l",
+  tabPrev: "h",
 } as const;
 
 export const BACKLOG_MODAL_SHORTCUTS = {
   submit: "Enter",
   toggleFocus: "ctrl+n",
-  tagKeys: ["n", "m", "h", "j", "k", "l"],
 } as const;
 
 export const EVENT_MODAL_SHORTCUTS = {

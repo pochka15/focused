@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMinutes } from "@/lib/day/day-utils";
+import { taskFacts } from "@/lib/backlog/task-tags";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
 import { useDayStore } from "@/lib/stores/day-store";
@@ -58,13 +59,8 @@ function QueueTaskRow({ task, onEdit }: RowProps) {
     );
   });
 
-  const estimates = [task.recommendedMinutes, task.maxMinutes]
-    .filter((m): m is number => m !== null)
-    .map(formatMinutes)
-    .join(" / ");
-  const plan = task.recommendedMinutes ?? task.maxMinutes;
-  const overMax =
-    task.maxMinutes !== null && task.spentMinutes > task.maxMinutes;
+  const { totalMinutes } = taskFacts(task);
+  const overMax = totalMinutes !== null && task.spentMinutes > totalMinutes;
 
   // Same as postponing in the backlog; leaves the queue the same way.
   const postpone = () => {
@@ -84,7 +80,6 @@ function QueueTaskRow({ task, onEdit }: RowProps) {
     <div className="flex min-w-0 flex-col gap-1 bg-card pb-1 shadow-xs ring-1 ring-foreground/5">
       <button
         type="button"
-        title={estimates ? `rec / max: ${estimates}` : undefined}
         onPointerDown={begin}
         className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none"
       >
@@ -97,7 +92,7 @@ function QueueTaskRow({ task, onEdit }: RowProps) {
             )}
           >
             {formatMinutes(task.spentMinutes)}
-            {plan !== null && ` / ${formatMinutes(plan)}`}
+            {totalMinutes !== null && ` / ${formatMinutes(totalMinutes)}`}
           </span>
         )}
       </button>

@@ -1,32 +1,47 @@
 export const ITERATION_MAX = 240;
 export const ITERATION_STEP = 15;
 export const ITERATION_ADD = 30;
+export const DEFAULT_START_TIME = "10:00";
 export const DEFAULT_END_TIME = "18:00";
 
 export const todayKey = (now: Date = new Date()): string =>
   `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 
-// "HH:mm" → timestamp of that time today. Invalid input falls back to the default.
+// "HH:mm" → timestamp of that time on the given day. Invalid input falls back
+// to `fallback`.
+export const clockToTimestamp = (
+  clock: string,
+  fallback: string,
+  now: Date
+): number => {
+  const parse = (text: string) => /^(\d{1,2}):(\d{2})$/.exec(text);
+  const match = parse(clock) ?? parse(fallback)!;
+  const date = new Date(now);
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  return date.getTime();
+};
+
+export const startTimeToTimestamp = (
+  startTime: string,
+  now: Date = new Date()
+): number => clockToTimestamp(startTime, DEFAULT_START_TIME, now);
+
 export const endTimeToTimestamp = (
   endTime: string,
   now: Date = new Date()
-): number => {
-  const match = /^(\d{1,2}):(\d{2})$/.exec(endTime) ?? [];
-  const hours = Number(match[1] ?? 18);
-  const minutes = Number(match[2] ?? 0);
-  const end = new Date(now);
-  end.setHours(hours, minutes, 0, 0);
-  return end.getTime();
-};
+): number => clockToTimestamp(endTime, DEFAULT_END_TIME, now);
 
-// Share of the working day that is still ahead, 0..1.
+// Share of the working day that is still ahead, 0..1: full before the start
+// time, empty after the end time.
 export const getRemainingFraction = (
-  startedAt: number,
+  startTime: string,
   endTime: string,
   now: number = Date.now()
 ): number => {
-  const end = endTimeToTimestamp(endTime, new Date(now));
-  const total = end - startedAt;
+  const at = new Date(now);
+  const start = startTimeToTimestamp(startTime, at);
+  const end = endTimeToTimestamp(endTime, at);
+  const total = end - start;
   if (total <= 0) return 0;
   return Math.min(1, Math.max(0, (end - now) / total));
 };

@@ -3,6 +3,7 @@ import { TIMELINE_SHORTCUTS } from "@/lib/shortcuts/shortcut-mappings";
 import { isInputFocused } from "@/shared-lib/shortcuts/is-input-focused";
 import { useShortcuts } from "@/shared-lib/shortcuts/use-shortcuts";
 import { useDayStore } from "@/lib/stores/day-store";
+import { useSyncStore } from "@/lib/stores/sync-store";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
 type UseTimelineShortcutsArgs = {
@@ -58,6 +59,12 @@ export const useTimelineShortcuts = ({
       if (key === TIMELINE_SHORTCUTS.newBacklogTask) {
         event.preventDefault();
         onNewBacklogTask();
+        return true;
+      }
+      if (key === TIMELINE_SHORTCUTS.sync) {
+        // Same as the Sync button: send the state, run the agent now.
+        const sync = useSyncStore.getState();
+        if (sync.status !== "syncing") void sync.syncNow(true);
         return true;
       }
       if (key === TIMELINE_SHORTCUTS.newEvent) {

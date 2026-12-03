@@ -76,14 +76,16 @@ export function SliderTimePicker({ session, task }: Props) {
               style={{ left: positionFor(m) }}
             />
           ))}
-          <Marker
-            at={scale.recommended}
-            label={`rec ${formatMinutes(scale.recommended)}`}
-            className="bg-emerald-500 text-emerald-500"
-          />
+          {scale.target !== null && scale.target < scale.max && (
+            <Marker
+              at={scale.target}
+              label={`round ${formatMinutes(scale.target)}`}
+              className="bg-emerald-500 text-emerald-500"
+            />
+          )}
           <Marker
             at={scale.max}
-            label={`max ${formatMinutes(scale.max)}`}
+            label={`total ${formatMinutes(scale.max)}`}
             className="bg-orange-500 text-orange-500"
           />
           <span

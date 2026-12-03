@@ -1,6 +1,11 @@
+import { TagHelp, TaskTagsField } from "./task-tags-field";
 import { useDeferredFocus } from "@/hooks/use-deferred-focus";
 import { useSimpleForm } from "@/hooks/use-simple-form";
-import { BACKLOG_TAG_PRESETS } from "@/lib/backlog/backlog-tag-presets";
+import {
+  resolveTaskTimes,
+  taskTab,
+  BACKLOG_TABS,
+} from "@/lib/backlog/task-tags";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useShortcuts } from "@/shared-lib/shortcuts/use-shortcuts";
 import { BACKLOG_MODAL_SHORTCUTS } from "@/lib/shortcuts/shortcut-mappings";
@@ -12,101 +17,35 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import { Textarea } from "@/components/ui/textarea";
-import { cn, tw } from "@/lib/utils";
-import { CircleDashed, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState } from "react";
-
-const optionStyles = tw`
-  flex w-full items-center gap-3 bg-muted/40 px-3 py-2 text-left
-  text-muted-foreground transition-colors hover:bg-muted hover:text-foreground
-`;
-
-const selectedOptionStyles = tw`
-  bg-foreground text-background hover:bg-foreground hover:text-background
-`;
-
-const OptionButton = ({
-  selected,
-  shortcut,
-  icon: Icon,
-  label,
-  onClick,
-}: {
-  selected: boolean;
-  shortcut: string;
-  icon: LucideIcon;
-  label: string;
-  onClick: () => void;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={cn(optionStyles, selected && selectedOptionStyles)}
-  >
-    <Kbd>{shortcut}</Kbd>
-    <Icon strokeWidth={1.5} className="size-4 shrink-0" />
-    <span className="truncate text-xs">{label}</span>
-  </button>
-);
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
 
 type BacklogFormValues = {
   name: string;
+  tags: string;
   description: string;
-  tag: string;
-  recommendedMinutes: string;
-  maxMinutes: string;
+  tackle: string;
 };
 
 const defaultValues = (task?: BacklogTask): BacklogFormValues => ({
   name: task?.name ?? "",
+  tags: task?.tags ?? "",
   description: task?.description ?? "",
-  tag: task?.tag ?? "",
-  recommendedMinutes: task?.recommendedMinutes?.toString() ?? "",
-  maxMinutes: task?.maxMinutes?.toString() ?? "",
+  tackle: task?.tackle ?? "",
 });
-
-const parseMinutes = (value: string): number | null => {
-  const minutes = Math.round(Number(value));
-  return value.trim() !== "" && Number.isFinite(minutes) && minutes > 0
-    ? minutes
-    : null;
-};
 
 type Props = {
   opened: boolean;
   onClose: () => void;
   onSubmit: (values: Omit<BacklogTask, "id">) => void;
   editing?: BacklogTask;
-  // Only name + description; new tasks land in the inbox.
+  // Only the name; new tasks land in the inbox.
   simple?: boolean;
 };
-
-// ─── Tag options ──────────────────────────────────────────────────────────────
-// Keys line up 1:1 with BACKLOG_MODAL_SHORTCUTS.tagKeys.
-
-const TAG_OPTIONS = [
-  { value: "", icon: CircleDashed, label: "Входящие" },
-  ...BACKLOG_TAG_PRESETS.map((preset) => ({
-    value: preset.value,
-    icon: preset.icon,
-    label: preset.label,
-  })),
-].map((opt, index) => ({
-  ...opt,
-  key: BACKLOG_MODAL_SHORTCUTS.tagKeys[index]!,
-}));
 
 export function BacklogModal({
   opened,
@@ -132,15 +71,18 @@ export function BacklogModal({
 
   const handleSubmit = () => {
     if (!values.name.trim()) return;
+    const { snoozeUntil } = resolveTaskTimes(
+      simple ? "" : values.tags,
+      editing
+    );
     onSubmit({
       name: values.name.trim(),
-      description: values.description,
-      tag: values.tag,
-      recommendedMinutes: parseMinutes(values.recommendedMinutes),
-      maxMinutes: parseMinutes(values.maxMinutes),
+      description: simple ? "" : values.description,
+      tags: simple ? "" : values.tags.trim(),
+      tackle: simple ? "" : values.tackle,
       note: editing?.note ?? "",
       spentMinutes: editing?.spentMinutes ?? 0,
-      snoozeUntil: editing?.snoozeUntil ?? null,
+      snoozeUntil,
       isDone: editing?.isDone ?? false,
       isPostponed: editing?.isPostponed ?? false,
     });
@@ -171,115 +113,90 @@ export function BacklogModal({
 
       if (inputFocused || simple) return true;
 
-      const tagOpt = TAG_OPTIONS.find((opt) => opt.key === key);
-      if (tagOpt) {
-        event.preventDefault();
-        setValues((current) => ({ ...current, tag: tagOpt.value }));
-        return true;
-      }
-
       return true;
     },
   });
 
+  const resolved = resolveTaskTimes(values.tags, editing);
+  const lands = taskTab({
+    tags: values.tags,
+    snoozeUntil: resolved.snoozeUntil,
+  });
+  const landsLabel = BACKLOG_TABS.find((t) => t.id === lands)?.label;
+  const fieldStyles = "text-xs";
+
   return (
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-sm" initialFocus={false}>
+      <DialogContent
+        className={simple ? "sm:max-w-xs" : "sm:max-w-xl"}
+        initialFocus={false}
+      >
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle className="text-sm">
             {editing ? "Edit task" : simple ? "New inbox task" : "New task"}
           </DialogTitle>
         </DialogHeader>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="backlog-name">Name</FieldLabel>
+
+        <div
+          className={cn(
+            "grid gap-x-6",
+            !simple && "grid-cols-[minmax(0,1fr)_auto]"
+          )}
+        >
+          <div className="flex min-w-0 flex-col gap-1">
             <Input
-              id="backlog-name"
               ref={nameRef}
-              placeholder="Task name"
+              aria-label="Name"
+              placeholder="Name"
+              className={cn("h-7", fieldStyles)}
               value={values.name}
               onChange={(e) =>
                 setValues((v) => ({ ...v, name: e.target.value }))
               }
             />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="backlog-description">Description</FieldLabel>
-            <Textarea
-              id="backlog-description"
-              placeholder="Optional context"
-              className="max-h-48 min-h-12"
-              value={values.description}
-              onChange={(e) =>
-                setValues((v) => ({ ...v, description: e.target.value }))
-              }
-            />
-          </Field>
-
-          {!simple && (
-            <div className="grid grid-cols-2 gap-4">
-              <Field>
-                <FieldLabel htmlFor="backlog-recommended">
-                  Recommended (min)
-                </FieldLabel>
-                <Input
-                  id="backlog-recommended"
-                  type="number"
-                  min={0}
-                  step={5}
-                  placeholder="30"
-                  value={values.recommendedMinutes}
+            {!simple && (
+              <>
+                <TaskTagsField
+                  value={values.tags}
+                  onChange={(tags) => setValues((v) => ({ ...v, tags }))}
+                />
+                <Textarea
+                  aria-label="Notes"
+                  placeholder="Notes"
+                  rows={1}
+                  className={cn("max-h-32 min-h-0 py-1", fieldStyles)}
+                  value={values.description}
                   onChange={(e) =>
-                    setValues((v) => ({
-                      ...v,
-                      recommendedMinutes: e.target.value,
-                    }))
+                    setValues((v) => ({ ...v, description: e.target.value }))
                   }
                 />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="backlog-max">Max (min)</FieldLabel>
-                <Input
-                  id="backlog-max"
-                  type="number"
-                  min={0}
-                  step={5}
-                  placeholder="60"
-                  value={values.maxMinutes}
+                <Textarea
+                  aria-label="Tackle, only the AI reads this"
+                  placeholder="Tackle (AI only): e.g. before 16:00, API first"
+                  rows={1}
+                  className={cn("max-h-32 min-h-0 py-1", fieldStyles)}
+                  value={values.tackle}
                   onChange={(e) =>
-                    setValues((v) => ({ ...v, maxMinutes: e.target.value }))
+                    setValues((v) => ({ ...v, tackle: e.target.value }))
                   }
                 />
-              </Field>
-            </div>
-          )}
+              </>
+            )}
+          </div>
+          {!simple && <TagHelp />}
+        </div>
 
-          {!simple && (
-            <FieldSet>
-              <FieldLegend variant="label">Tag</FieldLegend>
-              <div className="flex flex-col gap-1">
-                {TAG_OPTIONS.map((opt) => (
-                  <OptionButton
-                    key={opt.value}
-                    selected={values.tag === opt.value}
-                    shortcut={opt.key}
-                    icon={opt.icon}
-                    label={opt.label}
-                    onClick={() =>
-                      setValues((current) => ({ ...current, tag: opt.value }))
-                    }
-                  />
-                ))}
-              </div>
-            </FieldSet>
-          )}
-        </FieldGroup>
-
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+        <DialogFooter className="items-center">
+          <span className="mr-auto text-[11px] text-muted-foreground">
+            Lands in{" "}
+            <span className="font-mono text-foreground">{landsLabel}</span>
+          </span>
+          <Button variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit}>{editing ? "Save" : "Add"}</Button>
+          <Button size="sm" onClick={handleSubmit}>
+            {editing ? "Save" : "Add"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
