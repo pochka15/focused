@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Check, Pencil, RotateCcw, X } from "lucide-react";
 import { SliderTimePicker } from "./slider-time-picker";
 import { buildSliderScale, valueAfterDrag } from "./slider-time-scale";
+import { showsProgressMini, TaskProgressMini } from "./task-progress-mini";
 import { usePressDrag } from "./use-press-drag";
 
 type RowProps = {
@@ -83,6 +84,7 @@ function QueueTaskRow({ task, onEdit }: RowProps) {
         onPointerDown={begin}
         className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none"
       >
+        {showsProgressMini(task) && <TaskProgressMini task={task} />}
         <span className="truncate">{task.name}</span>
         {task.spentMinutes > 0 && (
           <span
