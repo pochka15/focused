@@ -2,45 +2,29 @@ import { BacklogModal } from "@/components/backlog/backlog-modal";
 import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
+import { useDayStore } from "@/lib/stores/day-store";
 import { useTimelineStore } from "@/lib/stores/timeline-store";
 import {
-  isMilestone,
   isTimelineEvent,
-  type Milestone,
-  type NewMilestone,
   type NewTimelineEvent,
   type TimelineEvent,
 } from "@/lib/timeline/timeline-models";
-import {
-  toSuggestedMilestone,
-  useSoonEvents,
-} from "@/lib/timeline/use-soon-events";
-import { Window as W, type UiWindow } from "@/shared-lib/shortcuts/window";
-import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DayBattery } from "./day-battery";
 import { EventModal } from "./event-modal";
-import { MilestoneCard } from "./milestone-card";
-import { cycleTask } from "./milestone-card-utils";
-import { MilestoneClimb } from "./milestone-climb";
-import { MilestonesStatsBar } from "./milestones-stats-bar";
-import { MilestoneModal } from "./milestone-modal";
-import { QueuePickRows } from "./queue-pick-rows";
+import { IterationBar } from "./iteration-bar";
+import { QueueTaskList } from "./queue-task-list";
 import { QuickNoteCard } from "./quick-note-card";
+import { SpentToday } from "./spent-today";
 import { TimelineEventRow } from "./timeline-event-row";
 import { TimelineNotesTab } from "./timeline-notes-tab";
 import { TimelineSectionHeader } from "./timeline-section-header";
-import { createTasksMap, getDoneTasks } from "./timeline-view-utils";
 import { useTimelineShortcuts } from "./use-timeline-shortcuts";
 
-type TimelineTab = "milestones" | "completed" | "events" | "notes";
-
-const MARK_TASKS_DONE_MESSAGE = "Ssup with tasks?";
-const QUEUE_PICK_SIZE = 2;
-const EMPTY_QUEUE_AUTO_HIDE_MS = 1200;
+type TimelineTab = "focus" | "events" | "notes";
 
 const EmptyHint = ({ children }: { children: React.ReactNode }) => (
   <p className="mb-3 text-sm text-muted-foreground">{children}</p>
@@ -52,12 +36,10 @@ export function TimelineView() {
   const editItem = useTimelineStore((s) => s.editItem);
   const archiveItem = useTimelineStore((s) => s.archiveItem);
   const restoreItem = useTimelineStore((s) => s.restoreItem);
-  const reorder = useTimelineStore((s) => s.reorder);
   const quickNote = useTimelineStore((s) => s.quickNote);
   const setQuickNote = useTimelineStore((s) => s.setQuickNote);
+  const ensureToday = useDayStore((s) => s.ensureToday);
 
-  const milestones = items.filter(isMilestone);
-  const activeMilestones = milestones.filter((m) => !m.completed);
   const events = useMemo(
     () =>
       items
@@ -66,20 +48,13 @@ export function TimelineView() {
     [items]
   );
 
-  const [windowData, setWindowData] = useState<UiWindow>(W.create());
-  const [activeTab, setActiveTab] = useState<TimelineTab>("milestones");
-  const [milestoneModalOpen, setMilestoneModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<TimelineTab>("focus");
   const [eventModalOpen, setEventModalOpen] = useState(false);
-  const [editingMilestone, setEditingMilestone] = useState<
-    Milestone | undefined
-  >();
   const [editingEvent, setEditingEvent] = useState<TimelineEvent | undefined>();
   const [editedBacklogTask, setEditedBacklogTask] = useState<
     BacklogTask | undefined
   >();
-
   const [creatingBacklogTask, setCreatingBacklogTask] = useState(false);
-  const [queuePickOpen, setQueuePickOpen] = useState(false);
 
   const showBacklogModal =
     editedBacklogTask !== undefined || creatingBacklogTask;
@@ -89,105 +64,36 @@ export function TimelineView() {
   };
   const updateTask = useBacklogStore((s) => s.updateTask);
   const queue = useBacklogStore((s) => s.queue);
-  const dequeue = useBacklogStore((s) => s.dequeue);
   const addTask = useBacklogStore((s) => s.addTask);
   const consumeNextId = useBacklogStore((s) => s.consumeNextId);
   const backlog = useBacklogStore((s) => s.tasks);
-  const allTasksMap = useMemo(() => createTasksMap(backlog), [backlog]);
 
-  const queuePickTasks = useMemo(
-    () =>
-      queue
-        .map((id) => allTasksMap.get(id))
-        .filter(
-          (task): task is BacklogTask =>
-            !!task && !task.isDone && !task.isPostponed
-        )
-        .slice(0, QUEUE_PICK_SIZE),
-    [queue, allTasksMap]
-  );
+  const queueTasks = useMemo(() => {
+    const byId = new Map(backlog.map((t) => [t.id, t]));
+    return queue
+      .map((id) => byId.get(id))
+      .filter((task): task is BacklogTask => !!task && !task.isDone);
+  }, [queue, backlog]);
 
-  useEffect(() => {
-    if (!queuePickOpen || queuePickTasks.length > 0) return;
-    const timer = window.setTimeout(
-      () => setQueuePickOpen(false),
-      EMPTY_QUEUE_AUTO_HIDE_MS
-    );
-    return () => window.clearTimeout(timer);
-  }, [queuePickOpen, queuePickTasks.length]);
-
-  const milestoneRefs = useRef<(HTMLDivElement | null)[]>([]);
   const quickNoteRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const getIncompleteTaskIds = (taskIds: number[] | undefined): number[] => {
-    const doneTasks = getDoneTasks(backlog);
-    const doneIds = new Set(doneTasks.map((t) => t.id));
-    return taskIds?.filter((id) => !doneIds.has(id)) ?? [];
-  };
-
-  const addHelperTask = (taskIds: number[]) => {
-    addItem(
-      {
-        type: "task",
-        tag: "other",
-        name: MARK_TASKS_DONE_MESSAGE,
-        completed: false,
-        taskIds,
-      },
-      true
-    );
-  };
-
-  const handleToggleMilestoneDone = (item: Milestone) => {
-    const isHelperTask = item.name === MARK_TASKS_DONE_MESSAGE;
-
-    if (!item.completed && !isHelperTask) {
-      const ids = getIncompleteTaskIds(item.taskIds);
-      if (ids.length > 0) addHelperTask(ids);
-    }
-
-    editItem({ ...item, completed: !item.completed });
-  };
-
-  const handleCycleTask = (taskId: number) => {
-    const task = allTasksMap.get(taskId);
-    if (task) cycleTask(task, updateTask);
-  };
-
-  const focusMilestonesTab = () => {
-    setActiveTab("milestones");
-  };
-
-  const focusNotesTab = () => {
-    setActiveTab("notes");
-  };
-
-  const handleReorderCompleted = (fromIdx: number, toIdx: number) => {
-    // Find indices in full items array
-    const fromMilestone = completedMilestones[fromIdx];
-    const toMilestone = completedMilestones[toIdx];
-
-    if (!fromMilestone || !toMilestone) return;
-
-    const fromItemIdx = items.findIndex((t) => t.id === fromMilestone.id);
-    const toItemIdx = items.findIndex((t) => t.id === toMilestone.id);
-
-    if (fromItemIdx >= 0 && toItemIdx >= 0) {
-      reorder(fromItemIdx, toItemIdx);
-    }
-  };
-
+  // The day rolls over while the app stays open.
   useEffect(() => {
-    setWindowData((w) => W.shrinkTo(w, activeMilestones.length));
-  }, [activeMilestones.length]);
+    ensureToday();
+    const timer = window.setInterval(ensureToday, 60_000);
+    return () => window.clearInterval(timer);
+  }, [ensureToday]);
 
-  useEffect(() => {
-    milestoneRefs.current[windowData.cursor]?.scrollIntoView({
-      block: "nearest",
-    });
-  }, [windowData.cursor]);
+  useTimelineShortcuts({
+    eventModalOpen,
+    quickNoteRef,
+    setEditingEvent,
+    setEventModalOpen,
+    focusNotesTab: () => setActiveTab("notes"),
+    onNewBacklogTask: () => setCreatingBacklogTask(true),
+  });
 
-  const deleteWithUndo = (item: ReturnType<typeof items.find>) => {
+  const deleteEventWithUndo = (item: ReturnType<typeof items.find>) => {
     if (!item) return;
     archiveItem(item.id);
     showUndoNotification(
@@ -196,65 +102,6 @@ export function TimelineView() {
       () => restoreItem(item),
       "bottom-left"
     );
-  };
-
-  const handleDeleteAllCompleted = () => {
-    const toDelete = completedMilestones;
-    if (toDelete.length === 0) return;
-
-    toDelete.forEach((item) => archiveItem(item.id));
-    showUndoNotification(
-      "del-all-completed",
-      `${toDelete.length} completed milestone${toDelete.length === 1 ? "" : "s"} removed`,
-      () => toDelete.forEach((item) => restoreItem(item)),
-      "bottom-left"
-    );
-  };
-
-  const pickFromQueue = (task: BacklogTask) => {
-    const milestone = activeMilestones[windowData.cursor];
-    if (!milestone) return;
-    const taskIds = milestone.taskIds ?? [];
-    if (!taskIds.includes(task.id)) {
-      editItem({ ...milestone, taskIds: [...taskIds, task.id] });
-    }
-    dequeue(task.id);
-    toast.success(`Linked to "${milestone.name}"`, {
-      description: `#${task.id} ${task.name}`,
-    });
-  };
-
-  const { isRemoving } = useTimelineShortcuts({
-    milestoneModalOpen,
-    eventModalOpen,
-    quickNoteRef,
-    windowData,
-    setWindowData,
-    activeMilestones,
-    items,
-    reorder,
-    setEditingMilestone,
-    setMilestoneModalOpen,
-    setEditingEvent,
-    setEventModalOpen,
-    onToggleDone: handleToggleMilestoneDone,
-    onDelete: deleteWithUndo,
-    focusNotesTab,
-    onCycleTask: handleCycleTask,
-    onNewBacklogTask: () => setCreatingBacklogTask(true),
-    queuePickOpen,
-    setQueuePickOpen,
-    queuePickTasks,
-    onPickFromQueue: pickFromQueue,
-  });
-
-  const handleMilestoneSubmit = (newItem: NewMilestone) => {
-    if (editingMilestone) {
-      editItem({ ...editingMilestone, ...newItem });
-    } else {
-      addItem(newItem);
-    }
-    setEditingMilestone(undefined);
   };
 
   const handleEventSubmit = (newItem: NewTimelineEvent) => {
@@ -266,41 +113,8 @@ export function TimelineView() {
     setEditingEvent(undefined);
   };
 
-  const selectedMilestone = activeMilestones[windowData.cursor];
-
-  const visibleActiveMilestones = useMemo(
-    () => milestones.filter((milestone) => !milestone.completed),
-    [milestones]
-  );
-
-  const completedMilestones = useMemo(
-    () => milestones.filter((milestone) => milestone.completed),
-    [milestones]
-  );
-
-  const {
-    soonEvents: visibleSoonEvents,
-    useSuggestedEvent: markSuggestedEventUsed,
-    dismissSuggestedEvent,
-  } = useSoonEvents(events);
-
-  const addSuggestedEvent = (event: TimelineEvent) => {
-    addItem(toSuggestedMilestone(event));
-    archiveItem(event.id);
-    markSuggestedEventUsed(event);
-  };
-
   return (
-    <div>
-      <MilestoneModal
-        opened={milestoneModalOpen}
-        onClose={() => {
-          setMilestoneModalOpen(false);
-          setEditingMilestone(undefined);
-        }}
-        onSubmit={handleMilestoneSubmit}
-        editing={editingMilestone}
-      />
+    <div className="relative">
       <BacklogModal
         opened={showBacklogModal}
         onClose={closeBacklogModal}
@@ -329,145 +143,36 @@ export function TimelineView() {
         editing={editingEvent}
       />
 
+      <div className="absolute top-0 right-0 z-10 flex items-center">
+        <DayBattery />
+      </div>
+
       <Tabs
         value={activeTab}
         onValueChange={(value) =>
-          setActiveTab((value as TimelineTab) ?? "milestones")
+          setActiveTab((value as TimelineTab) ?? "focus")
         }
       >
         <TabsList variant="line">
-          <TabsTrigger value="milestones">Milestones</TabsTrigger>
-          <TabsTrigger value="completed">Completed</TabsTrigger>
+          <TabsTrigger value="focus">Focus</TabsTrigger>
           <TabsTrigger value="events">Events</TabsTrigger>
           <TabsTrigger value="notes">Notes</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="milestones" keepMounted className="pt-4">
-          <TimelineSectionHeader
-            title="Milestones"
-            hint=""
-            buttonLabel="New"
-            onButtonClick={() => {
-              setEditingMilestone(undefined);
-              setMilestoneModalOpen(true);
-            }}
-          />
-
-          {activeMilestones.length === 0 && (
-            <EmptyHint>
-              No active milestones. Press <Kbd>n</Kbd> to add one.
-            </EmptyHint>
-          )}
-
-          <div className="flex max-w-4xl flex-col gap-2">
-            {visibleActiveMilestones.map((item) => {
-              const isSelected =
-                !item.completed && selectedMilestone?.id === item.id;
-              const activeIdx = activeMilestones.findIndex(
-                (m) => m.id === item.id
-              );
-              return (
-                <Fragment key={item.id}>
-                  <MilestoneCard
-                    item={item}
-                    isSelected={isSelected}
-                    isRemoving={isSelected && isRemoving}
-                    activeIdx={activeIdx}
-                    milestoneRef={(el) => {
-                      if (activeIdx >= 0) {
-                        milestoneRefs.current[activeIdx] = el;
-                      }
-                    }}
-                    onSelect={() =>
-                      setWindowData((w) => W.withCursor(w, activeIdx))
-                    }
-                    onEdit={() => {
-                      setEditingMilestone(item);
-                      setMilestoneModalOpen(true);
-                    }}
-                    onToggleDone={() => handleToggleMilestoneDone(item)}
-                    onDelete={() => deleteWithUndo(item)}
-                    onEditBacklogTask={setEditedBacklogTask}
-                  />
-                  {isSelected && queuePickOpen && (
-                    <QueuePickRows
-                      tasks={queuePickTasks}
-                      onPick={(task) => {
-                        pickFromQueue(task);
-                        setQueuePickOpen(false);
-                      }}
-                    />
-                  )}
-                </Fragment>
-              );
-            })}
-
-            {visibleSoonEvents.map(({ event }) => (
-              <MilestoneCard
-                key={event.id}
-                variant="suggested"
-                item={toSuggestedMilestone(event)}
-                isSelected={false}
-                activeIdx={-1}
-                milestoneRef={() => {}}
-                onSelect={() => {}}
-                onEdit={() => {}}
-                onToggleDone={() => {}}
-                onDelete={() => {}}
-                onUseSuggestion={() => addSuggestedEvent(event)}
-                onDismissSuggestion={() => dismissSuggestedEvent(event.id)}
-              />
-            ))}
-
+        <TabsContent value="focus" keepMounted className="pt-4">
+          <div className="flex max-w-4xl flex-col gap-4">
+            <IterationBar />
             <QuickNoteCard
-              key="timeline-quick-note"
               textareaRef={(el) => {
                 quickNoteRef.current = el;
               }}
               value={quickNote}
               onChange={setQuickNote}
             />
+            <QueueTaskList tasks={queueTasks} onEdit={setEditedBacklogTask} />
           </div>
 
-          {activeTab === "milestones" && <MilestonesStatsBar />}
-        </TabsContent>
-
-        <TabsContent value="completed" keepMounted className="pt-4">
-          <TimelineSectionHeader
-            title="Completed Milestones"
-            hint=""
-            buttonLabel=""
-            onButtonClick={() => {}}
-          />
-
-          {completedMilestones.length > 0 && (
-            <div className="mb-2 flex justify-end">
-              <Button
-                size="xs"
-                variant="destructive"
-                onClick={handleDeleteAllCompleted}
-              >
-                <Trash2 data-icon="inline-start" />
-                Delete All
-              </Button>
-            </div>
-          )}
-
-          {completedMilestones.length === 0 && (
-            <EmptyHint>No completed milestones.</EmptyHint>
-          )}
-
-          {completedMilestones.length > 0 && (
-            <MilestoneClimb
-              completed={completedMilestones}
-              onEdit={(milestone) => {
-                setEditingMilestone(milestone);
-                setMilestoneModalOpen(true);
-              }}
-              onDelete={deleteWithUndo}
-              onReorder={handleReorderCompleted}
-            />
-          )}
+          {activeTab === "focus" && <SpentToday />}
         </TabsContent>
 
         <TabsContent value="events" keepMounted className="pt-4">
@@ -496,7 +201,7 @@ export function TimelineView() {
                   setEditingEvent(event);
                   setEventModalOpen(true);
                 }}
-                onDelete={deleteWithUndo}
+                onDelete={deleteEventWithUndo}
               />
             ))}
           </div>
@@ -505,7 +210,7 @@ export function TimelineView() {
         <TabsContent value="notes" keepMounted className="pt-4">
           <TimelineNotesTab
             active={activeTab === "notes"}
-            onClose={focusMilestonesTab}
+            onClose={() => setActiveTab("focus")}
           />
         </TabsContent>
       </Tabs>

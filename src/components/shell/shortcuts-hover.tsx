@@ -13,7 +13,6 @@ import {
   BACKLOG_SHORTCUTS,
   NAVIGATION_SHORTCUTS,
   ROOT_SHORTCUTS,
-  TIMELINE_CARD_SHORTCUTS,
   TIMELINE_SHORTCUTS,
 } from "@/lib/shortcuts/shortcut-mappings";
 
@@ -29,25 +28,12 @@ const NAV_SHORTCUTS_SECTION = {
 const TIMELINE_SHORTCUTS_SECTION = {
   title: "Timeline",
   items: [
-    `${TIMELINE_SHORTCUTS.newMilestone}: new milestone`,
     `${TIMELINE_SHORTCUTS.newBacklogTask}: new inbox task`,
     `${TIMELINE_SHORTCUTS.newEvent}: new event`,
-    `${TIMELINE_SHORTCUTS.pickFromQueue}: pick from queue (k 1st, j 2nd)`,
-    `${TIMELINE_SHORTCUTS.edit}: edit`,
-    `${TIMELINE_SHORTCUTS.toggleDone}: toggle done`,
-    `${TIMELINE_SHORTCUTS.moveDown}/${TIMELINE_SHORTCUTS.moveUp}: move cursor`,
-    `${TIMELINE_SHORTCUTS.reorderDown}/${TIMELINE_SHORTCUTS.reorderUp}: reorder`,
+    `${TIMELINE_SHORTCUTS.addIteration}/${TIMELINE_SHORTCUTS.subtractIteration}: iteration progress +1 / −1 box`,
     `${TIMELINE_SHORTCUTS.openNotes}: open notes`,
     `${TIMELINE_SHORTCUTS.quickNote}: quick note`,
-  ],
-};
-
-const TIMELINE_CARD_SHORTCUTS_SECTION = {
-  title: "Timeline card tasks (f)",
-  items: [
-    `${TIMELINE_CARD_SHORTCUTS.moveDown}/${TIMELINE_CARD_SHORTCUTS.moveUp}: navigate tasks`,
-    `${TIMELINE_CARD_SHORTCUTS.toggleTaskDone}: cycle task state`,
-    `${TIMELINE_CARD_SHORTCUTS.exit}/Escape: exit`,
+    "hold task name, release on a ring: log time",
   ],
 };
 
@@ -56,22 +42,10 @@ const BACKLOG_SHORTCUTS_SECTION = {
   items: [
     `${BACKLOG_SHORTCUTS.newTask}: new task`,
     `${BACKLOG_SHORTCUTS.edit}: edit`,
-    `${BACKLOG_SHORTCUTS.pushTimeline} / ${BACKLOG_SHORTCUTS.pushTimelineFront}: push timeline (back/front)`,
     `${BACKLOG_SHORTCUTS.postpone}: postpone`,
-    `${BACKLOG_SHORTCUTS.columnLeft}/${BACKLOG_SHORTCUTS.columnRight} or arrows: sections / queue`,
+    `${BACKLOG_SHORTCUTS.toggleQueue}/Enter: add to / remove from queue`,
     `${BACKLOG_SHORTCUTS.taskDown}/${BACKLOG_SHORTCUTS.taskUp}/${BACKLOG_SHORTCUTS.taskFirst}/${BACKLOG_SHORTCUTS.taskLast}: task nav`,
     `${BACKLOG_SHORTCUTS.shiftDown}/${BACKLOG_SHORTCUTS.shiftUp}: next/prev section`,
-  ],
-};
-
-const BACKLOG_QUEUE_SHORTCUTS_SECTION = {
-  title: "Queue",
-  items: [
-    `${BACKLOG_SHORTCUTS.toggleQueueing}: toggle queueing mode`,
-    `${BACKLOG_SHORTCUTS.enqueue}/Enter: queue task (queueing mode)`,
-    `${BACKLOG_SHORTCUTS.shiftDown}/${BACKLOG_SHORTCUTS.shiftUp}: reorder (queue column)`,
-    `${BACKLOG_SHORTCUTS.dequeue}: remove from queue`,
-    `${BACKLOG_SHORTCUTS.dequeueAll}: clear queue (queueing mode)`,
   ],
 };
 
@@ -83,11 +57,11 @@ const NOTIFICATIONS_SHORTCUTS_SECTION = {
 const SHORTCUT_SECTIONS = [
   {
     route: "/",
-    sections: [TIMELINE_SHORTCUTS_SECTION, TIMELINE_CARD_SHORTCUTS_SECTION],
+    sections: [TIMELINE_SHORTCUTS_SECTION],
   },
   {
     route: "/backlog",
-    sections: [BACKLOG_SHORTCUTS_SECTION, BACKLOG_QUEUE_SHORTCUTS_SECTION],
+    sections: [BACKLOG_SHORTCUTS_SECTION],
   },
   {
     route: "/notifications",
@@ -154,7 +128,7 @@ export function ShortcutsHover({ pathname }: Props) {
   const visibleSections = [NAV_SHORTCUTS_SECTION, ...routeSections];
 
   const content = (
-    <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-3">
+    <div className="grid grid-cols-[auto_1fr] gap-3">
       {visibleSections.map((section, idx) => (
         <div
           key={section.title}

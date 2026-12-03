@@ -6,12 +6,8 @@ const next = () => priority++;
 export const shortcutsPriorities = {
   shortcutsHelp: next(),
   // Modals (absorb all keys when open)
-  milestoneModal: next(),
   eventModal: next(),
   backlogModal: next(),
-  timelineQueuePick: next(),
-  // Components
-  timelineCardView: next(),
   // Views
   notificationsView: next(),
   timelineNotes: next(),

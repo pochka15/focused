@@ -10,6 +10,11 @@ export type BacklogTask = {
   snoozeUntil: string | null;
   isDone: boolean;
   isPostponed: boolean;
+  // Time estimates in minutes, shown as rings on the timeline time picker.
+  recommendedMinutes: number | null;
+  maxMinutes: number | null;
+  // Short free-text comment rendered next to the task on the timeline.
+  note: string;
 };
 
 type BacklogState = {
@@ -23,8 +28,7 @@ type BacklogState = {
   removeTask: (id: number) => void;
   enqueue: (id: number) => void;
   dequeue: (id: number) => void;
-  setQueue: (ids: number[]) => void;
-  swapInQueue: (aId: number, bId: number) => void;
+  toggleQueue: (id: number) => void;
 };
 
 export const useBacklogStore = create<BacklogState>()(
@@ -65,22 +69,16 @@ export const useBacklogStore = create<BacklogState>()(
         set((state) => {
           state.queue = state.queue.filter((qid) => qid !== id);
         }),
-      setQueue: (ids) =>
+      toggleQueue: (id) =>
         set((state) => {
-          state.queue = ids;
-        }),
-      swapInQueue: (aId, bId) =>
-        set((state) => {
-          const a = state.queue.indexOf(aId);
-          const b = state.queue.indexOf(bId);
-          if (a < 0 || b < 0) return;
-          state.queue[a] = bId;
-          state.queue[b] = aId;
+          state.queue = state.queue.includes(id)
+            ? state.queue.filter((qid) => qid !== id)
+            : [...state.queue, id];
         }),
     })),
     {
       name: "backlog-storage",
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         nextId: state.nextId,
@@ -89,6 +87,15 @@ export const useBacklogStore = create<BacklogState>()(
       }),
       migrate: (persisted, version) => {
         const state = persisted as Partial<BacklogState>;
+        if (version < 2) {
+          // v2: time estimates and timeline note added.
+          state.tasks = (state.tasks ?? []).map((task) => ({
+            ...task,
+            recommendedMinutes: task.recommendedMinutes ?? null,
+            maxMinutes: task.maxMinutes ?? null,
+            note: task.note ?? "",
+          }));
+        }
         if (version < 1) {
           // v1: "next" flag replaced by the queue.
           const legacy = (state.tasks ?? []) as (BacklogTask & {

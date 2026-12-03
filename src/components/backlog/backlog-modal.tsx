@@ -65,13 +65,24 @@ type BacklogFormValues = {
   name: string;
   description: string;
   tag: string;
+  recommendedMinutes: string;
+  maxMinutes: string;
 };
 
 const defaultValues = (task?: BacklogTask): BacklogFormValues => ({
   name: task?.name ?? "",
   description: task?.description ?? "",
   tag: task?.tag ?? "",
+  recommendedMinutes: task?.recommendedMinutes?.toString() ?? "",
+  maxMinutes: task?.maxMinutes?.toString() ?? "",
 });
+
+const parseMinutes = (value: string): number | null => {
+  const minutes = Math.round(Number(value));
+  return value.trim() !== "" && Number.isFinite(minutes) && minutes > 0
+    ? minutes
+    : null;
+};
 
 type Props = {
   opened: boolean;
@@ -125,6 +136,9 @@ export function BacklogModal({
       name: values.name.trim(),
       description: values.description,
       tag: values.tag,
+      recommendedMinutes: parseMinutes(values.recommendedMinutes),
+      maxMinutes: parseMinutes(values.maxMinutes),
+      note: editing?.note ?? "",
       snoozeUntil: editing?.snoozeUntil ?? null,
       isDone: editing?.isDone ?? false,
       isPostponed: editing?.isPostponed ?? false,
@@ -200,6 +214,44 @@ export function BacklogModal({
               }
             />
           </Field>
+
+          {!simple && (
+            <div className="grid grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="backlog-recommended">
+                  Recommended (min)
+                </FieldLabel>
+                <Input
+                  id="backlog-recommended"
+                  type="number"
+                  min={0}
+                  step={5}
+                  placeholder="30"
+                  value={values.recommendedMinutes}
+                  onChange={(e) =>
+                    setValues((v) => ({
+                      ...v,
+                      recommendedMinutes: e.target.value,
+                    }))
+                  }
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="backlog-max">Max (min)</FieldLabel>
+                <Input
+                  id="backlog-max"
+                  type="number"
+                  min={0}
+                  step={5}
+                  placeholder="60"
+                  value={values.maxMinutes}
+                  onChange={(e) =>
+                    setValues((v) => ({ ...v, maxMinutes: e.target.value }))
+                  }
+                />
+              </Field>
+            </div>
+          )}
 
           {!simple && (
             <FieldSet>

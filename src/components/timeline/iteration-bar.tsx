@@ -1,0 +1,78 @@
+import { Input } from "@/components/ui/input";
+import {
+  formatIterationLabel,
+  ITERATION_ADD,
+  ITERATION_STEP,
+  parseDuration,
+} from "@/lib/day/day-utils";
+import { useDayStore } from "@/lib/stores/day-store";
+import { cn } from "@/lib/utils";
+import { useState } from "react";
+
+const markStyles = "size-3 border border-foreground/70";
+const filledStyles = "bg-foreground/70";
+
+// Locked time for the next iteration: one box per 30 min, a circle for a
+// trailing 15. Click the label to set the size; `i` fills the next box.
+export function IterationBar() {
+  const minutes = useDayStore((s) => s.iterationMinutes);
+  const progress = useDayStore((s) => s.progressMinutes);
+  const setMinutes = useDayStore((s) => s.setIterationMinutes);
+  const [editing, setEditing] = useState(false);
+
+  const boxes = Math.floor(minutes / ITERATION_ADD);
+  const circles = Math.floor((minutes % ITERATION_ADD) / ITERATION_STEP);
+
+  const commit = (text: string) => {
+    const parsed = parseDuration(text);
+    if (parsed !== null) setMinutes(parsed);
+    setEditing(false);
+  };
+
+  return (
+    <div className="flex h-6 items-center gap-1.5">
+      {Array.from({ length: boxes }, (_, i) => (
+        <span
+          key={`box-${i}`}
+          className={cn(
+            markStyles,
+            progress >= (i + 1) * ITERATION_ADD && filledStyles
+          )}
+        />
+      ))}
+      {circles > 0 && (
+        <span
+          className={cn(
+            markStyles,
+            "rounded-full",
+            progress >= minutes && filledStyles
+          )}
+        />
+      )}
+      {editing ? (
+        <Input
+          autoFocus
+          aria-label="Iteration length, for example 1.5h or 45m"
+          defaultValue={formatIterationLabel(minutes)}
+          className="h-6 w-16 text-xs"
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") setEditing(false);
+            e.stopPropagation();
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          aria-label={`Iteration length ${formatIterationLabel(minutes)}. Click to change`}
+          onClick={() => setEditing(true)}
+          className="pt-px font-mono text-xs text-muted-foreground hover:text-foreground"
+        >
+          {formatIterationLabel(minutes)}
+        </button>
+      )}
+    </div>
+  );
+}

@@ -10,9 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Notification } from "@/lib/notifications/notifications-models";
-import {
-  resetNotificationTimes,
-} from "@/lib/notifications/notifications-utils";
+import { resetNotificationTimes } from "@/lib/notifications/notifications-utils";
 import { parseRepeatDuration } from "@/lib/notifications/repeat-duration-utils";
 import { useNotificationsStore } from "@/lib/stores/notifications-store";
 import { useShortcuts } from "@/shared-lib/shortcuts/use-shortcuts";

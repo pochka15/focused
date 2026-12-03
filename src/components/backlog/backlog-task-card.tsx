@@ -8,20 +8,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { getBacklogTagPreset } from "@/lib/backlog/backlog-tag-presets";
+import { formatMinutes } from "@/lib/day/day-utils";
 import { SNOOZE_PRESETS } from "@/lib/backlog/snooze-presets";
 import { isTaskSnoozed } from "@/lib/backlog/backlog-task-utils";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { cn, tw } from "@/lib/utils";
 import {
   AlarmClock,
+  ListChecks,
   ListPlus,
   Moon,
   Pencil,
-  Plus,
   RotateCcw,
   Trash2,
-  X,
 } from "lucide-react";
 
 const cardStyles = tw`
@@ -38,16 +37,13 @@ const truncateLinks = (description: string): string =>
 type Props = {
   task: BacklogTask;
   isSelected: boolean;
-  // Highlights the selection as "about to be queued".
-  isQueueing?: boolean;
-  showTagIcon?: boolean;
+  // Queued tasks show up in the timeline's focus list.
+  isQueued?: boolean;
   cardRef: (el: HTMLDivElement | null) => void;
   onSelect: () => void;
   onEdit: () => void;
   onPostpone?: () => void;
-  onPushToTimeline?: () => void;
-  onEnqueue?: () => void;
-  onDequeue?: () => void;
+  onToggleQueue?: () => void;
   onSnooze?: (minutes: number) => void;
   onClearSnooze?: () => void;
   onDelete?: () => void;
@@ -63,21 +59,16 @@ const stop =
 export function BacklogTaskCard({
   task,
   isSelected,
-  isQueueing = false,
-  showTagIcon = false,
+  isQueued = false,
   cardRef,
   onSelect,
   onEdit,
   onPostpone,
-  onPushToTimeline,
-  onEnqueue,
-  onDequeue,
+  onToggleQueue,
   onSnooze,
   onClearSnooze,
   onDelete,
 }: Props) {
-  const tagPreset = getBacklogTagPreset(task.tag);
-  const TagIcon = showTagIcon ? tagPreset?.icon : undefined;
   const snoozed = isTaskSnoozed(task);
 
   return (
@@ -85,10 +76,8 @@ export function BacklogTaskCard({
       ref={cardRef}
       className={cn(
         cardStyles,
-        isSelected && "bg-accent ring-foreground/40",
-        isQueueing &&
-          isSelected &&
-          "ring-0 outline-1 outline-foreground/60 outline-dashed"
+        isQueued && "ring-foreground/30",
+        isSelected && "bg-accent ring-foreground/40"
       )}
       onClick={onSelect}
     >
@@ -98,15 +87,23 @@ export function BacklogTaskCard({
             <span className="font-mono text-muted-foreground">#{task.id}</span>{" "}
             {task.name}
           </p>
-          {TagIcon && (
-            <TagIcon
-              strokeWidth={1.5}
-              className="size-3.5 text-muted-foreground"
-            />
+          {isQueued && (
+            <Badge>
+              <ListChecks data-icon="inline-start" />
+              queued
+            </Badge>
           )}
         </div>
+        {(task.recommendedMinutes !== null || task.maxMinutes !== null) && (
+          <p className="font-mono text-xs text-muted-foreground">
+            {[task.recommendedMinutes, task.maxMinutes]
+              .filter((m): m is number => m !== null)
+              .map(formatMinutes)
+              .join(" – ")}
+          </p>
+        )}
         {task.description && (
-          <p className="text-xs text-muted-foreground wrap-break-word">
+          <p className="text-xs wrap-break-word text-muted-foreground">
             {truncateLinks(task.description)}
           </p>
         )}
@@ -125,24 +122,14 @@ export function BacklogTaskCard({
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">
-        {onEnqueue && (
+        {onToggleQueue && (
           <Button
-            variant="ghost"
+            variant={isQueued ? "secondary" : "ghost"}
             size="icon-sm"
-            title="Add to queue"
-            onClick={stop(onEnqueue)}
+            title={isQueued ? "Remove from queue" : "Add to queue"}
+            onClick={stop(onToggleQueue)}
           >
-            <ListPlus />
-          </Button>
-        )}
-        {onPushToTimeline && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title="Push to timeline"
-            onClick={stop(onPushToTimeline)}
-          >
-            <Plus />
+            {isQueued ? <ListChecks /> : <ListPlus />}
           </Button>
         )}
         {onSnooze && (
@@ -203,16 +190,6 @@ export function BacklogTaskCard({
         <Button variant="ghost" size="icon-sm" onClick={stop(onEdit)}>
           <Pencil />
         </Button>
-        {onDequeue && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title="Remove from queue"
-            onClick={stop(onDequeue)}
-          >
-            <X />
-          </Button>
-        )}
         {onDelete && (
           <Button
             variant="ghost"

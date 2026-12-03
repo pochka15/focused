@@ -10,6 +10,7 @@ import {
 import { RootController } from "@/lib/shortcuts/root-controller";
 import { cn, tw } from "@/lib/utils";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
+import { useDayStore } from "@/lib/stores/day-store";
 import { useNotificationsStore } from "@/lib/stores/notifications-store";
 import { useTimelineStore } from "@/lib/stores/timeline-store";
 import type { FileRouteTypes } from "@/routeTree.gen";
@@ -106,9 +107,11 @@ const NewDayButton = () => {
   const setNotifications = useNotificationsStore((s) => s.setNotifications);
   const tasks = useBacklogStore((s) => s.tasks);
   const removeTask = useBacklogStore((s) => s.removeTask);
+  const startNewDayCounters = useDayStore((s) => s.startNewDay);
 
   const startNewDay = () => {
     clearTimelineItems();
+    startNewDayCounters();
     setNotifications(resetNotificationTimes(notifications));
     tasks.filter((t) => t.isDone).forEach((task) => removeTask(task.id));
   };

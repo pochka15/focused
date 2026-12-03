@@ -1,33 +1,21 @@
 import { groupIntoSections } from "@/lib/backlog/backlog-sections";
-import { toTimelineMilestoneFromBacklog } from "@/lib/backlog/backlog-to-timeline";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
-import { useTimelineStore } from "@/lib/stores/timeline-store";
 import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
-import { isMilestone, type Milestone } from "@/lib/timeline/timeline-models";
 import { Window as W, type UiWindow } from "@/shared-lib/shortcuts/window";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
-import { cn, tw } from "@/lib/utils";
-import { ListPlus, Plus } from "lucide-react";
-import { toast } from "sonner";
+import { tw } from "@/lib/utils";
+import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BacklogModal } from "./backlog-modal";
 import { BacklogPostponedOrDone } from "./backlog-postponed-or-done";
 import { BacklogTaskCard } from "./backlog-task-card";
-import {
-  useBacklogShortcuts,
-  type BacklogColumn,
-} from "./use-backlog-shortcuts";
+import { useBacklogShortcuts } from "./use-backlog-shortcuts";
 
 const sectionTitleStyles = tw`
   flex items-center gap-2 text-[0.625rem] font-semibold tracking-widest
   text-muted-foreground uppercase
-`;
-
-const queueColumnStyles = tw`
-  flex flex-col gap-3 bg-muted/30 p-3 transition-shadow lg:sticky lg:top-14
 `;
 
 export function BacklogView() {
@@ -37,21 +25,12 @@ export function BacklogView() {
   const updateTask = useBacklogStore((s) => s.updateTask);
   const removeTask = useBacklogStore((s) => s.removeTask);
   const consumeNextId = useBacklogStore((s) => s.consumeNextId);
-  const enqueue = useBacklogStore((s) => s.enqueue);
-  const dequeue = useBacklogStore((s) => s.dequeue);
-  const setQueue = useBacklogStore((s) => s.setQueue);
-  const swapInQueue = useBacklogStore((s) => s.swapInQueue);
-  const timelineItems = useTimelineStore((s) => s.items);
-  const addTimelineItem = useTimelineStore((s) => s.addItem);
-  const editTimelineItem = useTimelineStore((s) => s.editItem);
+  const toggleQueue = useBacklogStore((s) => s.toggleQueue);
 
   // Periodic re-render so snoozed tasks wake up without interaction.
   const [nowTick, setNowTick] = useState(() => Date.now());
 
-  const [column, setColumn] = useState<BacklogColumn>("sections");
-  const [isQueueing, setIsQueueing] = useState(false);
   const [sectionsWindow, setSectionsWindow] = useState<UiWindow>(W.create());
-  const [queueWindow, setQueueWindow] = useState<UiWindow>(W.create());
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<BacklogTask | undefined>();
 
@@ -60,23 +39,16 @@ export function BacklogView() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const { queueTasks, sections, postponedTasks, doneTasks } = useMemo(() => {
+  const queued = useMemo(() => new Set(queue), [queue]);
+
+  const { sections, postponedTasks, doneTasks } = useMemo(() => {
     const active = tasks.filter((task) => !task.isPostponed && !task.isDone);
-    const activeById = new Map(active.map((task) => [task.id, task]));
-    const queueTasks = queue
-      .map((id) => activeById.get(id))
-      .filter(Boolean) as BacklogTask[];
-    const queued = new Set(queueTasks.map((task) => task.id));
     return {
-      queueTasks,
-      sections: groupIntoSections(
-        active.filter((t) => !queued.has(t.id)),
-        nowTick
-      ),
+      sections: groupIntoSections(active, nowTick),
       postponedTasks: tasks.filter((task) => task.isPostponed && !task.isDone),
       doneTasks: tasks.filter((task) => task.isDone),
     };
-  }, [tasks, queue, nowTick]);
+  }, [tasks, nowTick]);
 
   const { sectionTasks, sectionStarts } = useMemo(() => {
     const sectionStarts: number[] = [];
@@ -94,14 +66,7 @@ export function BacklogView() {
     setSectionsWindow((w) => W.shrinkTo(w, sectionTasks.length));
   }, [sectionTasks.length]);
 
-  useEffect(() => {
-    setQueueWindow((w) => W.shrinkTo(w, queueTasks.length));
-  }, [queueTasks.length]);
-
-  const focusedTask =
-    column === "queue"
-      ? queueTasks[queueWindow.cursor]
-      : sectionTasks[sectionsWindow.cursor];
+  const focusedTask = sectionTasks[sectionsWindow.cursor];
 
   useEffect(() => {
     if (focusedTask) {
@@ -127,51 +92,6 @@ export function BacklogView() {
       `del-task-${task.id}`,
       `"${task.name}" removed`,
       () => addTask(task),
-      "bottom-left"
-    );
-  };
-
-  const pushTaskToTimeline = (task: BacklogTask, pushFront = false) => {
-    const openMilestones = timelineItems.filter(
-      (item) => isMilestone(item) && !item.completed
-    ) as Milestone[];
-
-    const targetMilestone = openMilestones[openMilestones.length - 1];
-
-    if (targetMilestone) {
-      if ((targetMilestone.taskIds ?? []).includes(task.id)) {
-        toast.warning(`Already linked to "${targetMilestone.name}"`, {
-          description: `#${task.id} ${task.name}`,
-        });
-        return;
-      }
-
-      editTimelineItem({
-        ...targetMilestone,
-        taskIds: [...(targetMilestone.taskIds ?? []), task.id],
-      });
-      dequeue(task.id);
-      toast.success(`Linked to "${targetMilestone.name}"`, {
-        description: `#${task.id} ${task.name}`,
-      });
-      return;
-    }
-
-    addTimelineItem(toTimelineMilestoneFromBacklog(task), pushFront);
-    dequeue(task.id);
-    toast.success("Added to timeline", {
-      description: `#${task.id} ${task.name}`,
-    });
-  };
-
-  const dequeueAll = () => {
-    if (queue.length === 0) return;
-    const previous = [...queue];
-    setQueue([]);
-    showUndoNotification(
-      "dequeue-all",
-      "Queue cleared",
-      () => setQueue(previous),
       "bottom-left"
     );
   };
@@ -204,31 +124,15 @@ export function BacklogView() {
     setModalOpen(true);
   };
 
-  const toggleQueueing = () => {
-    setIsQueueing((v) => !v);
-    setColumn("sections");
-  };
-
   useBacklogShortcuts({
     modalOpen,
-    isQueueing,
-    setIsQueueing,
-    column,
-    setColumn,
     sectionTasks,
     sectionStarts,
-    queueTasks,
     sectionsWindow,
     setSectionsWindow,
-    queueWindow,
-    setQueueWindow,
     openModal,
-    pushTaskToTimeline,
     postponeTask,
-    enqueue,
-    dequeue,
-    dequeueAll,
-    swapInQueue,
+    toggleQueue,
   });
 
   const setCardRef = (id: number) => (el: HTMLDivElement | null) => {
@@ -252,14 +156,6 @@ export function BacklogView() {
           Backlog
         </h2>
         <div className="flex items-center gap-2">
-          <Button
-            size="xs"
-            variant={isQueueing ? "default" : "outline"}
-            onClick={toggleQueueing}
-          >
-            <ListPlus data-icon="inline-start" />
-            {isQueueing ? "Queueing…" : "Queue"}
-          </Button>
           <Button size="xs" variant="outline" onClick={() => openModal()}>
             <Plus data-icon="inline-start" />
             New
@@ -267,12 +163,12 @@ export function BacklogView() {
         </div>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-        <div className="flex flex-col gap-6">
+      <div className="flex max-w-4xl flex-col gap-6">
+        <div className="contents">
           {sections.length === 0 && (
             <p className="text-sm text-muted-foreground">
               {tasks.length > 0 ? (
-                "Everything is queued or parked."
+                "Everything is parked."
               ) : (
                 <>
                   No tasks yet. Press <Kbd>n</Kbd> to add one.
@@ -296,22 +192,15 @@ export function BacklogView() {
                     <BacklogTaskCard
                       key={task.id}
                       task={task}
-                      isSelected={
-                        column === "sections" &&
-                        flatIdx === sectionsWindow.cursor
-                      }
-                      isQueueing={isQueueing}
+                      isSelected={flatIdx === sectionsWindow.cursor}
+                      isQueued={queued.has(task.id)}
                       cardRef={setCardRef(task.id)}
                       onSelect={() => {
-                        setColumn("sections");
                         setSectionsWindow((w) => W.withCursor(w, flatIdx));
                       }}
                       onEdit={() => openModal(task)}
-                      onEnqueue={
-                        isQueueing ? () => enqueue(task.id) : undefined
-                      }
+                      onToggleQueue={() => toggleQueue(task.id)}
                       onPostpone={() => postponeTask(task.id)}
-                      onPushToTimeline={() => pushTaskToTimeline(task)}
                       onSnooze={(minutes) => snoozeTask(task, minutes)}
                       onClearSnooze={() => clearTaskSnooze(task)}
                       onDelete={() => deleteWithUndo(task)}
@@ -322,49 +211,6 @@ export function BacklogView() {
             );
           })}
         </div>
-
-        <aside
-          className={cn(
-            queueColumnStyles,
-            column === "queue" && "ring-1 ring-foreground/25",
-            isQueueing &&
-              "ring-0 outline-1 outline-foreground/60 outline-dashed"
-          )}
-        >
-          <div className="flex items-center justify-between">
-            <p className={sectionTitleStyles}>
-              Queue
-              <span className="font-mono">({queueTasks.length})</span>
-            </p>
-            {isQueueing && (
-              <Badge>
-                <ListPlus data-icon="inline-start" />
-                queueing
-              </Badge>
-            )}
-          </div>
-          {queueTasks.length === 0 && (
-            <p className="text-xs text-muted-foreground/60 italic">
-              Empty. Press <Kbd>q</Kbd> to start queueing.
-            </p>
-          )}
-          {queueTasks.map((task, idx) => (
-            <BacklogTaskCard
-              key={task.id}
-              task={task}
-              showTagIcon
-              isSelected={column === "queue" && idx === queueWindow.cursor}
-              cardRef={setCardRef(task.id)}
-              onSelect={() => {
-                setColumn("queue");
-                setQueueWindow((w) => W.withCursor(w, idx));
-              }}
-              onEdit={() => openModal(task)}
-              onPushToTimeline={() => pushTaskToTimeline(task)}
-              onDequeue={() => dequeue(task.id)}
-            />
-          ))}
-        </aside>
       </div>
 
       <BacklogPostponedOrDone
