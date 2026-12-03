@@ -77,7 +77,7 @@ function QueueTaskRow({
   };
 
   return (
-    <div className="contents">
+    <div className="flex min-w-0 flex-col gap-1 bg-card pb-1 shadow-xs ring-1 ring-foreground/5">
       <button
         type="button"
         title={estimates ? `rec / max: ${estimates}` : undefined}
@@ -87,8 +87,8 @@ function QueueTaskRow({
           else begin(e);
         }}
         className={cn(
-          "flex min-w-0 touch-none items-baseline gap-1.5 bg-card px-3 py-2 text-left text-sm font-medium shadow-xs ring-1 ring-foreground/5 select-none",
-          "transition-opacity hover:bg-accent",
+          "flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none",
+          "transition-opacity",
           faded && "opacity-35"
         )}
       >
@@ -101,7 +101,7 @@ function QueueTaskRow({
         )}
       </button>
 
-      <div className="group/note flex min-w-0 items-start gap-1 bg-muted/40 px-3 py-1">
+      <div className="group/note flex min-w-0 items-start gap-1 px-3">
         <Textarea
           value={task.note}
           onChange={(e) => updateTask({ ...task, note: e.currentTarget.value })}
@@ -221,7 +221,7 @@ export function QueueTaskList({ tasks, onEdit }: Props) {
   }
 
   return (
-    <div className="grid max-w-4xl grid-cols-[fit-content(18rem)_minmax(0,1fr)] gap-x-2 gap-y-1">
+    <div className="flex max-w-4xl flex-col gap-4">
       {tasks.map((task) => (
         <QueueTaskRow
           key={task.id}
