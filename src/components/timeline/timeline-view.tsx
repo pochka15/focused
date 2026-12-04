@@ -1,15 +1,12 @@
 import { BacklogModal } from "@/components/backlog/backlog-modal";
-import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
 import { useDayStore } from "@/lib/stores/day-store";
 import { useTimelineStore } from "@/lib/stores/timeline-store";
-import {
-  isTimelineEvent,
-  type NewTimelineEvent,
-  type TimelineEvent,
+import type {
+  NewTimelineEvent,
+  TimelineEvent,
 } from "@/lib/timeline/timeline-models";
-import { Kbd } from "@/components/ui/kbd";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -20,34 +17,17 @@ import { IterationBar } from "./iteration-bar";
 import { QueueTaskList } from "./queue-task-list";
 import { QuickNoteCard } from "./quick-note-card";
 import { SpentToday } from "./spent-today";
-import { TimelineEventRow } from "./timeline-event-row";
 import { TimelineNotesTab } from "./timeline-notes-tab";
-import { TimelineSectionHeader } from "./timeline-section-header";
 import { useTimelineShortcuts } from "./use-timeline-shortcuts";
 
-type TimelineTab = "focus" | "events" | "notes";
-
-const EmptyHint = ({ children }: { children: React.ReactNode }) => (
-  <p className="mb-3 text-sm text-muted-foreground">{children}</p>
-);
+type TimelineTab = "focus" | "notes";
 
 export function TimelineView() {
-  const items = useTimelineStore((s) => s.items);
   const addItem = useTimelineStore((s) => s.addItem);
   const editItem = useTimelineStore((s) => s.editItem);
-  const archiveItem = useTimelineStore((s) => s.archiveItem);
-  const restoreItem = useTimelineStore((s) => s.restoreItem);
   const quickNote = useTimelineStore((s) => s.quickNote);
   const setQuickNote = useTimelineStore((s) => s.setQuickNote);
   const ensureToday = useDayStore((s) => s.ensureToday);
-
-  const events = useMemo(
-    () =>
-      items
-        .filter(isTimelineEvent)
-        .sort((a, b) => a.rawTime.localeCompare(b.rawTime)),
-    [items]
-  );
 
   const [activeTab, setActiveTab] = useState<TimelineTab>("focus");
   const [eventModalOpen, setEventModalOpen] = useState(false);
@@ -96,17 +76,6 @@ export function TimelineView() {
     onNewQueueTask: () => setCreating("queue"),
   });
 
-  const deleteEventWithUndo = (item: ReturnType<typeof items.find>) => {
-    if (!item) return;
-    archiveItem(item.id);
-    showUndoNotification(
-      `del-${item.id}`,
-      `"${item.name}" removed`,
-      () => restoreItem(item),
-      "bottom-left"
-    );
-  };
-
   const handleEventSubmit = (newItem: NewTimelineEvent) => {
     if (editingEvent) {
       editItem({ ...editingEvent, ...newItem });
@@ -152,7 +121,7 @@ export function TimelineView() {
         editing={editingEvent}
       />
 
-      <div className="absolute top-0 right-0 z-10 flex items-center gap-1">
+      <div className="absolute top-1 right-0 z-10 flex items-center gap-2">
         <SyncButton />
         <DayBattery />
       </div>
@@ -163,14 +132,13 @@ export function TimelineView() {
           setActiveTab((value as TimelineTab) ?? "focus")
         }
       >
-        <TabsList variant="line">
+        <TabsList>
           <TabsTrigger value="focus">Focus</TabsTrigger>
-          <TabsTrigger value="events">Events</TabsTrigger>
           <TabsTrigger value="notes">Notes</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="focus" keepMounted className="pt-4">
-          <div className="flex max-w-4xl flex-col gap-4">
+        <TabsContent value="focus" keepMounted className="pt-6">
+          <div className="flex max-w-4xl flex-col gap-5">
             <IterationBar />
             <QuickNoteCard
               textareaRef={(el) => {
@@ -185,39 +153,7 @@ export function TimelineView() {
           {activeTab === "focus" && <SpentToday />}
         </TabsContent>
 
-        <TabsContent value="events" keepMounted className="pt-4">
-          <TimelineSectionHeader
-            title="Events"
-            hint=""
-            buttonLabel="New"
-            onButtonClick={() => {
-              setEditingEvent(undefined);
-              setEventModalOpen(true);
-            }}
-          />
-
-          {events.length === 0 && (
-            <EmptyHint>
-              No events today. Press <Kbd>v</Kbd> to add one.
-            </EmptyHint>
-          )}
-
-          <div className="flex max-w-4xl flex-col gap-2">
-            {events.map((ev) => (
-              <TimelineEventRow
-                key={ev.id}
-                event={ev}
-                onEdit={(event) => {
-                  setEditingEvent(event);
-                  setEventModalOpen(true);
-                }}
-                onDelete={deleteEventWithUndo}
-              />
-            ))}
-          </div>
-        </TabsContent>
-
-        <TabsContent value="notes" keepMounted className="pt-4">
+        <TabsContent value="notes" keepMounted className="pt-6">
           <TimelineNotesTab
             active={activeTab === "notes"}
             onClose={() => setActiveTab("focus")}

@@ -39,9 +39,9 @@ export function BacklogOverview({ now, tabCounts, onOpenTab }: Props) {
           : null;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-3 font-mono text-[10px] text-muted-foreground">
-        <span>
+    <div className="flex flex-col gap-3 rounded-xl bg-card px-6 py-5 shadow-soft">
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="font-medium tracking-wide uppercase">
           AI overview
           {hints && ` · ${ago(hints.generatedAt, now)}`}
           {stale && " · stale"}
@@ -49,16 +49,16 @@ export function BacklogOverview({ now, tabCounts, onOpenTab }: Props) {
         <SyncButton />
       </div>
 
-      {message && <p className="text-sm text-muted-foreground">{message}</p>}
+      {message && <p className="text-base text-muted-foreground">{message}</p>}
 
       {hints && (
-        <div className={cn("flex flex-col gap-1.5", stale && "opacity-50")}>
+        <div className={cn("flex flex-col gap-2.5", stale && "opacity-50")}>
           {hints.overview.slice(0, 3).map((line) => (
             <div
               key={`${line.kind}-${line.text}`}
-              className="flex items-baseline gap-3 text-sm"
+              className="flex items-baseline gap-3 text-base"
             >
-              <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">
+              <span className="w-20 shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-center font-mono text-xs text-muted-foreground">
                 {line.kind}
               </span>
               <span>{line.text}</span>
@@ -66,7 +66,7 @@ export function BacklogOverview({ now, tabCounts, onOpenTab }: Props) {
                 <button
                   type="button"
                   onClick={() => onOpenTab(line.tab!)}
-                  className="font-mono text-xs text-muted-foreground hover:text-foreground"
+                  className="shrink-0 rounded-full px-2 text-sm text-primary hover:bg-accent"
                 >
                   → {BACKLOG_TABS.find((t) => t.id === line.tab)?.label}
                 </button>

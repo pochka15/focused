@@ -3,6 +3,7 @@ import { TIMELINE_SHORTCUTS } from "@/lib/shortcuts/shortcut-mappings";
 import { isInputFocused } from "@/shared-lib/shortcuts/is-input-focused";
 import { useShortcuts } from "@/shared-lib/shortcuts/use-shortcuts";
 import { useDayStore } from "@/lib/stores/day-store";
+import { useFinishIteration } from "./use-finish-iteration";
 import { useSyncStore } from "@/lib/stores/sync-store";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 
@@ -26,6 +27,8 @@ export const useTimelineShortcuts = ({
   onNewQueueTask,
 }: UseTimelineShortcutsArgs) => {
   const stepProgress = useDayStore((s) => s.stepProgress);
+  const setEditingIteration = useDayStore((s) => s.setEditingIteration);
+  const finishIteration = useFinishIteration();
 
   useShortcuts({
     name: "timelineView",
@@ -67,6 +70,16 @@ export const useTimelineShortcuts = ({
       }
       if (key === TIMELINE_SHORTCUTS.subtractIteration) {
         stepProgress(-1);
+        return true;
+      }
+      if (key === TIMELINE_SHORTCUTS.editIteration) {
+        // The input autofocuses; without this the "e" would land in it.
+        event.preventDefault();
+        setEditingIteration(true);
+        return true;
+      }
+      if (key === TIMELINE_SHORTCUTS.finishIteration) {
+        finishIteration();
         return true;
       }
       if (key === TIMELINE_SHORTCUTS.newBacklogTask) {

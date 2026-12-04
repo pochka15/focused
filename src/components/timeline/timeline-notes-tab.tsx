@@ -38,14 +38,16 @@ export const TimelineNotesTab = ({ active, onClose }: Props) => {
   });
 
   return (
-    <div className="mx-auto w-full max-w-215 px-2 pt-4 pb-8">
-      <Textarea
-        ref={internalRef}
-        value={draft}
-        onChange={(e) => setDraft(e.currentTarget.value)}
-        placeholder="Write freely..."
-        className="min-h-[68vh] border-b-transparent text-lg tracking-[0.01em] md:text-lg"
-      />
+    <div className="w-full max-w-4xl pb-8">
+      <div className="rounded-2xl bg-card p-4 shadow-soft">
+        <Textarea
+          ref={internalRef}
+          value={draft}
+          onChange={(e) => setDraft(e.currentTarget.value)}
+          placeholder="Write freely..."
+          className="min-h-[68vh] bg-transparent px-5 text-lg leading-relaxed tracking-[0.01em] focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 md:text-lg"
+        />
+      </div>
     </div>
   );
 };

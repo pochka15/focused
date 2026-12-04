@@ -11,6 +11,7 @@ import { useShortcuts } from "@/shared-lib/shortcuts/use-shortcuts";
 import { useShortcutsMode } from "@/shared-lib/shortcuts/shortcuts-store";
 import {
   BACKLOG_SHORTCUTS,
+  EVENTS_SHORTCUTS,
   NAVIGATION_SHORTCUTS,
   ROOT_SHORTCUTS,
   TIMELINE_SHORTCUTS,
@@ -21,6 +22,7 @@ const NAV_SHORTCUTS_SECTION = {
   items: [
     `${NAVIGATION_SHORTCUTS.timeline}: timeline`,
     `${NAVIGATION_SHORTCUTS.backlog}: backlog`,
+    `${NAVIGATION_SHORTCUTS.events}: events`,
     `${NAVIGATION_SHORTCUTS.notifications}: notifications`,
   ],
 };
@@ -31,7 +33,9 @@ const TIMELINE_SHORTCUTS_SECTION = {
     `${TIMELINE_SHORTCUTS.newBacklogTask}: new task in the backlog`,
     `${TIMELINE_SHORTCUTS.newQueueTask}: new task in this iteration`,
     `${TIMELINE_SHORTCUTS.newEvent}: new event`,
-    `${TIMELINE_SHORTCUTS.addIteration}/${TIMELINE_SHORTCUTS.subtractIteration}: iteration progress +1 / −1 box`,
+    `${TIMELINE_SHORTCUTS.editIteration}: set the iteration amount (3r 1p, p, q)`,
+    `${TIMELINE_SHORTCUTS.addIteration}/${TIMELINE_SHORTCUTS.subtractIteration}: iteration progress +1 / −1 step`,
+    `${TIMELINE_SHORTCUTS.finishIteration}: finish the iteration`,
     `1-9: focus the note of that task`,
     `${TIMELINE_SHORTCUTS.openNotes}: open notes`,
     `${TIMELINE_SHORTCUTS.quickNote}: quick note`,
@@ -42,14 +46,20 @@ const TIMELINE_SHORTCUTS_SECTION = {
 const BACKLOG_SHORTCUTS_SECTION = {
   title: "Backlog",
   items: [
-    `${BACKLOG_SHORTCUTS.newTask}: new task`,
+    `${BACKLOG_SHORTCUTS.newTask}: new task (Enter next screen, Esc back; m/s/y 1-3 w t r pick tags)`,
     `${BACKLOG_SHORTCUTS.edit}: edit`,
     `${BACKLOG_SHORTCUTS.postpone}: postpone`,
     `${BACKLOG_SHORTCUTS.toggleQueue}/Enter: add to / remove from queue`,
     `${BACKLOG_SHORTCUTS.taskDown}/${BACKLOG_SHORTCUTS.taskUp}/${BACKLOG_SHORTCUTS.taskFirst}/${BACKLOG_SHORTCUTS.taskLast}: task nav`,
-    `${BACKLOG_SHORTCUTS.tabPrev}/${BACKLOG_SHORTCUTS.tabNext}: prev/next tab`,
-    `1-9: open that tab`,
+    `${BACKLOG_SHORTCUTS.tabPrev}/${BACKLOG_SHORTCUTS.tabNext}: prev/next group`,
+    `1-9: open that group`,
+    `Esc: back to the groups`,
   ],
+};
+
+const EVENTS_SHORTCUTS_SECTION = {
+  title: "Events",
+  items: [`${EVENTS_SHORTCUTS.newEvent}: new event`],
 };
 
 const NOTIFICATIONS_SHORTCUTS_SECTION = {
@@ -67,6 +77,10 @@ const SHORTCUT_SECTIONS = [
     sections: [BACKLOG_SHORTCUTS_SECTION],
   },
   {
+    route: "/events",
+    sections: [EVENTS_SHORTCUTS_SECTION],
+  },
+  {
     route: "/notifications",
     sections: [NOTIFICATIONS_SHORTCUTS_SECTION],
   },
@@ -81,8 +95,8 @@ const panelStyles = tw`
 `;
 
 const pinnedPanelStyles = tw`
-  absolute top-0 left-[calc(100%+8px)] z-10 bg-popover p-4
-  text-popover-foreground shadow-md ring-1 ring-foreground/10
+  absolute top-0 left-[calc(100%+16px)] z-10 rounded-xl bg-popover p-5
+  text-popover-foreground shadow-soft-lg
 `;
 
 // Lines look like "j/k: move cursor" — render the keys part in mono.
@@ -102,7 +116,7 @@ const ShortcutLine = ({ item }: { item: string }) => {
 const TriggerButton = (props: React.ComponentProps<typeof Button>) => (
   <Button
     variant="ghost"
-    size="icon-sm"
+    size="icon"
     className="text-muted-foreground"
     {...props}
   />

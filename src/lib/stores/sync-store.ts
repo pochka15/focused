@@ -10,8 +10,13 @@ const POLL_INTERVAL_MS = 1_000;
 const POLL_ATTEMPTS = 30;
 const RESULT_VISIBLE_MS = 3_000;
 
+const isLocalHost = () =>
+  ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+
 type SyncState = {
   status: SyncStatus;
+  clientOnlyOpen: boolean;
+  setClientOnlyOpen: (open: boolean) => void;
   // Sends the state; the server stores it and starts the agent. Then polls
   // the hints once a second, up to 30 times, until new ones show up.
   syncNow: () => Promise<void>;
@@ -21,8 +26,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const useSyncStore = create<SyncState>()((set, get) => ({
   status: "idle",
+  clientOnlyOpen: false,
+  setClientOnlyOpen: (clientOnlyOpen) => set({ clientOnlyOpen }),
 
   syncNow: async () => {
+    if (!isLocalHost()) {
+      set({ clientOnlyOpen: true });
+      return;
+    }
     if (get().status === "running") return;
     set({ status: "running" });
 

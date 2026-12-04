@@ -32,6 +32,11 @@ export const useRootShortcuts = () => {
         void navigate({ to: "/backlog" });
         return true;
       }
+      if (key === ROOT_SHORTCUTS.events) {
+        event.preventDefault();
+        void navigate({ to: "/events" });
+        return true;
+      }
       if (key === ROOT_SHORTCUTS.timeline) {
         event.preventDefault();
         void navigate({ to: "/" });

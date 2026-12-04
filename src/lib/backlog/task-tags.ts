@@ -138,7 +138,7 @@ export type BacklogTab =
   | "waiting";
 
 export const BACKLOG_TABS: { id: BacklogTab; label: string }[] = [
-  { id: "check", label: "Check" },
+  { id: "check", label: "Overview" },
   { id: "inbox", label: "Inbox" },
   { id: "must", label: "Must" },
   { id: "small", label: "Small" },

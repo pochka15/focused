@@ -15,6 +15,7 @@ export const shortcutsPriorities = {
   timelineNotes: next(),
   timelineView: next(),
   backlogView: next(),
+  eventsView: next(),
   // Root (lowest)
   root: next(),
 } as const;

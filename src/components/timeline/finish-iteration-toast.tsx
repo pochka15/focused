@@ -31,7 +31,7 @@ export function FinishIterationToast({
   };
 
   return (
-    <div className="flex w-96 items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
+    <div className="flex w-96 items-center gap-2 rounded-full bg-popover py-2 pr-2 pl-5 text-sm text-popover-foreground shadow-soft-lg">
       <span className="whitespace-nowrap">Iteration finished, logged</span>
       <Input
         aria-label="Time logged, for example 1h30 or 45m"

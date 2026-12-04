@@ -12,8 +12,8 @@ import { Check, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 const rowStyles = tw`
-  flex items-center justify-between gap-3 bg-card px-3 py-2 shadow-xs
-  ring-1 ring-foreground/5
+  flex items-center justify-between gap-3 rounded-lg bg-muted/70 py-2.5 pr-2
+  pl-5
 `;
 
 type Props = {
@@ -35,8 +35,8 @@ const TaskRow = ({
 }) => (
   <div className={rowStyles}>
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <p className="truncate text-sm text-muted-foreground">{task.name}</p>
-      <div className="flex flex-wrap gap-3">{badges}</div>
+      <p className="truncate text-base text-muted-foreground">{task.name}</p>
+      <div className="flex flex-wrap gap-3 empty:hidden">{badges}</div>
     </div>
     <div className="flex shrink-0 items-center gap-1">{actions}</div>
   </div>
@@ -44,9 +44,9 @@ const TaskRow = ({
 
 const DeleteButton = ({ onClick }: { onClick: () => void }) => (
   <Button
-    size="icon-xs"
+    size="icon-sm"
     variant="ghost"
-    className="hover:text-destructive"
+    className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
     onClick={onClick}
   >
     <Trash2 />
@@ -69,7 +69,7 @@ export function BacklogPostponedOrDone({
   if (postponedTasks.length === 0 && doneTasks.length === 0) return null;
 
   return (
-    <Accordion className="mt-8">
+    <Accordion className="mt-10 max-w-4xl">
       {postponedTasks.length > 0 && (
         <AccordionItem value="postponed">
           <AccordionTrigger>
@@ -86,7 +86,7 @@ export function BacklogPostponedOrDone({
                     <>
                       <Button
                         size="xs"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => onActivate(task.id)}
                       >
                         Activate
@@ -126,9 +126,9 @@ export function BacklogPostponedOrDone({
             </div>
             {onDeleteDone && (
               <Button
-                size="xs"
+                size="sm"
                 variant="destructive"
-                className="mt-3 w-full"
+                className="mt-4 w-full"
                 onClick={onDeleteDone}
               >
                 Delete All Done

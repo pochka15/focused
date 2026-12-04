@@ -107,163 +107,163 @@ export function NotificationsView() {
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-semibold tracking-wider uppercase">
-          Notifications
-        </h2>
+      <div className="mb-6 flex max-w-5xl items-center justify-between">
+        <h2 className="text-3xl font-semibold tracking-tight">Notifications</h2>
         <div className="flex gap-2">
-          <Button size="xs" variant="ghost" onClick={handleReset}>
+          <Button size="sm" variant="ghost" onClick={handleReset}>
             <RotateCcw data-icon="inline-start" />
             Reset times
           </Button>
-          <Button size="xs" variant="outline" onClick={handleAddRow}>
+          <Button size="sm" onClick={handleAddRow}>
             <Plus data-icon="inline-start" />
             Add
           </Button>
         </div>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-16">Move</TableHead>
-            <TableHead>Name</TableHead>
-            <TableHead className="w-28">HH : MM</TableHead>
-            <TableHead className="w-28">Repeats</TableHead>
-            <TableHead className="w-14">Done</TableHead>
-            <TableHead>Description</TableHead>
-            <TableHead className="w-10" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {notifications.map((n, idx) => {
-            const isLast = idx === notifications.length - 1;
-            return (
-              <TableRow key={n.id}>
-                <TableCell>
-                  <div className="flex gap-0.5">
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      disabled={idx === 0}
-                      onClick={() => moveNotification(n.id, -1)}
-                    >
-                      <ChevronUp />
-                    </Button>
-                    <Button
-                      size="icon-xs"
-                      variant="ghost"
-                      disabled={isLast}
-                      onClick={() => moveNotification(n.id, 1)}
-                    >
-                      <ChevronDown />
-                    </Button>
-                  </div>
-                </TableCell>
+      <div className="max-w-5xl rounded-xl bg-card px-4 py-3 shadow-soft">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-16">Move</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead className="w-28">HH : MM</TableHead>
+              <TableHead className="w-28">Repeats</TableHead>
+              <TableHead className="w-14">Done</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead className="w-10" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {notifications.map((n, idx) => {
+              const isLast = idx === notifications.length - 1;
+              return (
+                <TableRow key={n.id}>
+                  <TableCell>
+                    <div className="flex gap-0.5">
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        disabled={idx === 0}
+                        onClick={() => moveNotification(n.id, -1)}
+                      >
+                        <ChevronUp />
+                      </Button>
+                      <Button
+                        size="icon-xs"
+                        variant="ghost"
+                        disabled={isLast}
+                        onClick={() => moveNotification(n.id, 1)}
+                      >
+                        <ChevronDown />
+                      </Button>
+                    </div>
+                  </TableCell>
 
-                <TableCell>
-                  <Input
-                    ref={isLast ? lastNameRef : undefined}
-                    className="h-8"
-                    autoComplete="off"
-                    value={n.notificationName}
-                    onChange={(e) =>
-                      handleFieldChange({
-                        ...n,
-                        notificationName: e.target.value,
-                      })
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Tab" && !e.shiftKey && isLast) {
-                        e.preventDefault();
-                        handleAddRow();
-                      }
-                    }}
-                  />
-                </TableCell>
-
-                <TableCell>
-                  <div className="flex items-center gap-1">
+                  <TableCell>
                     <Input
-                      className="h-8 w-10 text-center font-mono"
-                      type="number"
-                      min={0}
-                      max={23}
+                      ref={isLast ? lastNameRef : undefined}
+                      className="h-8"
                       autoComplete="off"
-                      value={n.timeH}
+                      value={n.notificationName}
                       onChange={(e) =>
                         handleFieldChange({
                           ...n,
-                          timeH: parseInt(e.target.value) || 0,
+                          notificationName: e.target.value,
                         })
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === "Tab" && !e.shiftKey && isLast) {
+                          e.preventDefault();
+                          handleAddRow();
+                        }
+                      }}
                     />
-                    <span className="font-mono text-muted-foreground">:</span>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Input
+                        className="h-8 w-10 text-center font-mono"
+                        type="number"
+                        min={0}
+                        max={23}
+                        autoComplete="off"
+                        value={n.timeH}
+                        onChange={(e) =>
+                          handleFieldChange({
+                            ...n,
+                            timeH: parseInt(e.target.value) || 0,
+                          })
+                        }
+                      />
+                      <span className="font-mono text-muted-foreground">:</span>
+                      <Input
+                        className="h-8 w-10 text-center font-mono"
+                        type="number"
+                        min={0}
+                        max={59}
+                        autoComplete="off"
+                        value={n.timeM}
+                        onChange={(e) =>
+                          handleFieldChange({
+                            ...n,
+                            timeM: parseInt(e.target.value) || 0,
+                          })
+                        }
+                      />
+                    </div>
+                  </TableCell>
+
+                  <TableCell>
+                    <RepeatsInput
+                      minutes={n.repeatsInMinutes}
+                      onChange={(repeatsInMinutes) =>
+                        handleFieldChange({ ...n, repeatsInMinutes })
+                      }
+                    />
+                  </TableCell>
+
+                  <TableCell>
+                    <Checkbox
+                      checked={n.isComplete}
+                      onCheckedChange={(checked) =>
+                        editNotification({ ...n, isComplete: checked })
+                      }
+                    />
+                  </TableCell>
+
+                  <TableCell>
                     <Input
-                      className="h-8 w-10 text-center font-mono"
-                      type="number"
-                      min={0}
-                      max={59}
+                      className="h-8"
                       autoComplete="off"
-                      value={n.timeM}
+                      value={n.notificationDescription ?? ""}
                       onChange={(e) =>
                         handleFieldChange({
                           ...n,
-                          timeM: parseInt(e.target.value) || 0,
+                          notificationDescription: e.target.value || undefined,
                         })
                       }
                     />
-                  </div>
-                </TableCell>
+                  </TableCell>
 
-                <TableCell>
-                  <RepeatsInput
-                    minutes={n.repeatsInMinutes}
-                    onChange={(repeatsInMinutes) =>
-                      handleFieldChange({ ...n, repeatsInMinutes })
-                    }
-                  />
-                </TableCell>
-
-                <TableCell>
-                  <Checkbox
-                    checked={n.isComplete}
-                    onCheckedChange={(checked) =>
-                      editNotification({ ...n, isComplete: checked })
-                    }
-                  />
-                </TableCell>
-
-                <TableCell>
-                  <Input
-                    className="h-8"
-                    autoComplete="off"
-                    value={n.notificationDescription ?? ""}
-                    onChange={(e) =>
-                      handleFieldChange({
-                        ...n,
-                        notificationDescription: e.target.value || undefined,
-                      })
-                    }
-                  />
-                </TableCell>
-
-                <TableCell>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    className="hover:text-destructive"
-                    disabled={notifications.length === 1}
-                    onClick={() => removeNotification(n.id)}
-                  >
-                    <Trash2 />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                  <TableCell>
+                    <Button
+                      size="icon-xs"
+                      variant="ghost"
+                      className="hover:text-destructive"
+                      disabled={notifications.length === 1}
+                      onClick={() => removeNotification(n.id)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

@@ -43,35 +43,40 @@ export function BacklogTaskEditor({
     });
   };
 
+  // The handled key must not reach the document-level shortcuts: the editor
+  // closes on this very keypress, and the view's shortcuts would then see the
+  // same Enter (queue the task) or Escape (leave the group).
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       onCancel();
       return;
     }
     const inInput = (e.target as HTMLElement).tagName === "INPUT";
     if (e.key === "Enter" && (inInput || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
+      e.stopPropagation();
       save();
     }
   };
 
   return (
     <div
-      className="flex flex-col gap-1 bg-card px-3 py-2.5 shadow-xs ring-1 ring-foreground/40"
+      className="flex flex-col gap-2.5 rounded-xl bg-card px-6 py-5 shadow-soft-lg ring-2 ring-primary/40"
       onKeyDown={onKeyDown}
     >
       <Input
         autoFocus
         aria-label="Name"
         placeholder="Name"
-        className="h-7 text-sm font-medium"
+        className="h-11 text-base font-medium md:text-base"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
       <TaskTagsField value={tags} onChange={setTags} />
       {suggestedTags && tags === suggestedTags && (
-        <p className="font-mono text-[10px] text-muted-foreground">
+        <p className="px-1 text-xs text-accent-foreground">
           AI pre-filled these tags. Edit or clear them.
         </p>
       )}
@@ -79,7 +84,7 @@ export function BacklogTaskEditor({
         aria-label="Notes"
         placeholder="Notes"
         rows={1}
-        className="max-h-32 min-h-0 py-1 text-xs"
+        className="max-h-32 min-h-0 py-2.5 text-sm"
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
@@ -87,15 +92,15 @@ export function BacklogTaskEditor({
         aria-label="Tackle, only the AI reads this"
         placeholder="Tackle (AI only): e.g. before 16:00, API first"
         rows={1}
-        className="max-h-32 min-h-0 py-1 text-xs"
+        className="max-h-32 min-h-0 py-2.5 text-sm"
         value={tackle}
         onChange={(e) => setTackle(e.target.value)}
       />
-      <div className="flex justify-end gap-1 pt-1">
-        <Button size="xs" variant="ghost" onClick={onCancel}>
+      <div className="flex justify-end gap-2 pt-1">
+        <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button size="xs" onClick={save}>
+        <Button size="sm" onClick={save}>
           Save
         </Button>
       </div>

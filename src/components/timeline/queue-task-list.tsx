@@ -84,11 +84,11 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-card pb-1 shadow-xs ring-1 ring-foreground/5">
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl bg-card pb-3 shadow-soft">
       <button
         type="button"
         onPointerDown={begin}
-        className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none"
+        className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-6 pt-5 pb-1 text-left text-base font-semibold select-none"
       >
         {showsProgressMini(task) && <TaskProgressMini />}
         <span className="truncate">
@@ -98,7 +98,7 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
           <span
             className={cn(
               "font-normal whitespace-nowrap",
-              overMax ? "text-red-500" : "text-muted-foreground"
+              overMax ? "text-destructive" : "text-muted-foreground"
             )}
           >
             (
@@ -117,7 +117,7 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
           onChange={(e) => updateTask({ ...task, note: e.currentTarget.value })}
           placeholder="Note..."
           rows={1}
-          className="min-h-0 border-b-transparent py-1 text-sm"
+          className="min-h-0 bg-transparent py-1.5 text-sm hover:bg-muted focus-visible:border-transparent focus-visible:bg-muted focus-visible:ring-0"
         />
         <div className="flex shrink-0 opacity-0 transition-opacity group-focus-within/note:opacity-100 group-hover/note:opacity-100">
           <Button
@@ -166,16 +166,8 @@ type Props = {
 };
 
 export function QueueTaskList({ tasks, onEdit }: Props) {
-  if (tasks.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        Queue is empty. Pick tasks for the next iteration in the backlog.
-      </p>
-    );
-  }
-
   return (
-    <div className="flex max-w-4xl flex-col gap-4">
+    <div className="flex max-w-4xl flex-col gap-5">
       {tasks.map((task, i) => (
         <QueueTaskRow
           key={task.id}

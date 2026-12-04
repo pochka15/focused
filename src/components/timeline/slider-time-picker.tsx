@@ -38,21 +38,23 @@ export function SliderTimePicker({ session, task }: Props) {
   return createPortal(
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/60 select-none"
+      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-overlay select-none"
     >
       <div
         className={cn(
-          "flex flex-col items-center gap-6 bg-card px-10 pt-6 pb-10 shadow-lg ring-1 ring-foreground/10 transition-opacity",
+          "flex flex-col items-center gap-6 rounded-2xl bg-card px-12 pt-8 pb-12 shadow-soft-lg transition-opacity",
           value === null && "opacity-60"
         )}
       >
-        <div className="max-w-sm truncate text-sm font-medium">{task.name}</div>
+        <div className="max-w-sm truncate text-base font-semibold">
+          {task.name}
+        </div>
 
         <div
           className={cn(
             "font-mono text-lg",
             value === null && "text-muted-foreground",
-            overMax && "text-red-500"
+            overMax && "text-destructive"
           )}
         >
           {value === null
@@ -61,11 +63,11 @@ export function SliderTimePicker({ session, task }: Props) {
         </div>
 
         <div className="relative mt-4 h-3" style={{ width }}>
-          <div className="absolute inset-0 border border-foreground/40" />
+          <div className="absolute inset-0 rounded-full bg-muted" />
           <div
             className={cn(
-              "absolute inset-y-0 left-0",
-              overMax ? "bg-red-500/70" : "bg-foreground/70"
+              "absolute inset-y-0 left-0 rounded-full",
+              overMax ? "bg-destructive/70" : "bg-primary/80"
             )}
             style={{ width: positionFor(shown) }}
           />
@@ -80,16 +82,16 @@ export function SliderTimePicker({ session, task }: Props) {
             <Marker
               at={scale.target}
               label={`round ${formatMinutes(scale.target)}`}
-              className="bg-emerald-500 text-emerald-500"
+              className="bg-success text-success"
             />
           )}
           <Marker
             at={scale.max}
             label={`total ${formatMinutes(scale.max)}`}
-            className="bg-orange-500 text-orange-500"
+            className="bg-warning text-warning"
           />
           <span
-            className="absolute -top-1.5 -bottom-1.5 w-0.5 -translate-x-1/2 bg-foreground"
+            className="absolute -top-1.5 -bottom-1.5 w-1 -translate-x-1/2 rounded-full bg-foreground"
             style={{ left: positionFor(shown) }}
           />
           {scale.start > 0 && (

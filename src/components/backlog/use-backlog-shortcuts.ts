@@ -15,6 +15,8 @@ type Params = {
   toggleQueue: (taskId: number) => void;
   changeTab: (delta: 1 | -1) => void;
   openTabAt: (index: number) => void;
+  inTab: boolean;
+  closeTab: () => void;
 };
 
 export function useBacklogShortcuts({
@@ -28,6 +30,8 @@ export function useBacklogShortcuts({
   toggleQueue,
   changeTab,
   openTabAt,
+  inTab,
+  closeTab,
 }: Params) {
   const bh = BACKLOG_SHORTCUTS;
 
@@ -38,6 +42,12 @@ export function useBacklogShortcuts({
       const n = sectionTasks.length;
       const cursor = sectionsWindow.cursor;
       const task = sectionTasks[cursor];
+
+      if (key === bh.escape) {
+        if (!inTab) return false;
+        closeTab();
+        return true;
+      }
 
       if (key === bh.toggleQueue || key === bh.toggleQueueEnter) {
         event.preventDefault();
@@ -83,11 +93,11 @@ export function useBacklogShortcuts({
         openTabAt(Number(key) - 1);
         return true;
       }
-      if (key === bh.tabNext) {
+      if (inTab && key === bh.tabNext) {
         changeTab(1);
         return true;
       }
-      if (key === bh.tabPrev) {
+      if (inTab && key === bh.tabPrev) {
         changeTab(-1);
         return true;
       }

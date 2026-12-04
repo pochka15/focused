@@ -51,3 +51,21 @@ export const summarizeDay = (
     plannedMinutes,
   };
 };
+
+// Rough work levels; the UI never shows exact hours, only where the total
+// falls: below about two hours, about two, about four.
+export const WORK_ORANGE_MINUTES = 120;
+export const WORK_GREEN_MINUTES = 240;
+
+export type WorkLevel = "low" | "mid" | "full";
+
+export const workLevel = (minutes: number): WorkLevel =>
+  minutes >= WORK_GREEN_MINUTES
+    ? "full"
+    : minutes >= WORK_ORANGE_MINUTES
+      ? "mid"
+      : "low";
+
+// How full the bar is, 0..1, against the four hour mark.
+export const workFill = (minutes: number): number =>
+  Math.min(1, Math.max(0, minutes / WORK_GREEN_MINUTES));

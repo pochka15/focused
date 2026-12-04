@@ -18,7 +18,7 @@ export function SyncButton() {
   return (
     <Button
       size="xs"
-      variant="ghost"
+      variant="outline"
       aria-label="AI"
       title={TITLES[status]}
       onClick={() => void syncNow()}
@@ -31,8 +31,8 @@ export function SyncButton() {
           className={cn(
             "size-1.5 rounded-full",
             status === "running" && "animate-pulse bg-muted-foreground",
-            status === "done" && "bg-green-500",
-            status === "failed" && "bg-red-500"
+            status === "done" && "bg-success",
+            status === "failed" && "bg-destructive"
           )}
         />
       )}

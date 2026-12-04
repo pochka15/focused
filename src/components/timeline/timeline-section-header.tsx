@@ -15,14 +15,12 @@ export const TimelineSectionHeader = ({
   onButtonClick,
 }: Props) => {
   return (
-    <div className="mb-4 flex items-center justify-between">
-      <h2 className="text-lg font-semibold tracking-wider uppercase">
-        {title}
-      </h2>
+    <div className="mb-6 flex max-w-4xl items-center justify-between">
+      <h2 className="text-3xl font-semibold tracking-tight">{title}</h2>
       <div className="flex items-center gap-2">
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+        {hint && <span className="text-sm text-muted-foreground">{hint}</span>}
         {buttonLabel && (
-          <Button size="xs" variant="outline" onClick={onButtonClick}>
+          <Button size="sm" onClick={onButtonClick}>
             <Plus data-icon="inline-start" />
             {buttonLabel}
           </Button>

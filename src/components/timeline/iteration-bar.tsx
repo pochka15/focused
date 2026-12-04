@@ -1,113 +1,66 @@
 import { Input } from "@/components/ui/input";
 import {
-  formatIterationLabel,
+  formatIterationSpec,
   formatMinutes,
-  ITERATION_ADD,
-  ITERATION_STEP,
-  parseDuration,
+  iterationMarks,
+  markStages,
+  parseIterationSpec,
+  progressedMinutes,
+  type IterationMarkKind,
 } from "@/lib/day/day-utils";
 import { useDayStore } from "@/lib/stores/day-store";
 import { cn } from "@/lib/utils";
 import { useSoonEvent } from "@/lib/timeline/use-soon-event";
-import { CalendarClock, Flag } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { FinishIterationToast } from "./finish-iteration-toast";
+import { ArrowRight, CalendarClock, Flag } from "lucide-react";
+import { useFinishIteration } from "./use-finish-iteration";
 
-// A 30 minute box is a rectangle; a trailing 15 is the same, but round.
-const markStyles =
-  "h-3 w-9 border border-foreground/70 hover:border-foreground";
-const filledStyles = "bg-foreground/70";
+const shapes: Record<IterationMarkKind, string> = {
+  round: "h-3.5 w-10 rounded-full",
+  pomo: "size-3.5 rounded-full",
+  quick: "size-2.5 rounded-full",
+};
 
-// Locked time for the next iteration: one box per 30 min, a circle for a
-// trailing 15. Click the label to set the size; `i` fills the next box.
+// Planned: dashed and faint. Started: dashed with a faint accent fill. Done:
+// solid accent.
+const stages = [
+  "border-dashed border-primary/35",
+  "border-dashed border-primary/60 bg-primary/20",
+  "border-solid border-primary bg-primary",
+];
+
+// The next iteration: a brick per round (1h), a circle for a pomo (30m) and a
+// small one for a quick (15m). Click it, or press `e`, to type the amount
+// ("3r 1p", "q"); `i` advances a mark, `f` finishes and starts over at zero.
 export function IterationBar() {
   const minutes = useDayStore((s) => s.iterationMinutes);
-  const progress = useDayStore((s) => s.progressMinutes);
+  const steps = useDayStore((s) => s.progressSteps);
   const setMinutes = useDayStore((s) => s.setIterationMinutes);
-  const stepProgress = useDayStore((s) => s.stepProgress);
-  const finishIteration = useDayStore((s) => s.finishIteration);
-  const undoFinishIteration = useDayStore((s) => s.undoFinishIteration);
-  const logTime = useDayStore((s) => s.logTime);
-  const unlogTime = useDayStore((s) => s.unlogTime);
-  const [editing, setEditing] = useState(false);
+  const editing = useDayStore((s) => s.editingIteration);
+  const setEditing = useDayStore((s) => s.setEditingIteration);
+  const nextHint = useDayStore((s) => s.nextHint);
+  const setNextHint = useDayStore((s) => s.setNextHint);
+  const finish = useFinishIteration();
   const soon = useSoonEvent();
 
-  const boxes = Math.floor(minutes / ITERATION_ADD);
-  const circles = Math.floor((minutes % ITERATION_ADD) / ITERATION_STEP);
+  const marks = iterationMarks(minutes);
+  const markStageList = markStages(minutes, steps);
+  const progress = progressedMinutes(minutes, steps);
 
   const commit = (text: string) => {
-    const parsed = parseDuration(text);
-    if (parsed !== null) setMinutes(parsed);
+    const parsed = parseIterationSpec(text);
+    if (parsed !== null && parsed !== minutes) setMinutes(parsed);
     setEditing(false);
   };
 
-  // Same as the i / shift+I shortcuts.
-  const step = (e: React.MouseEvent) => stepProgress(e.shiftKey ? -1 : 1);
-
-  const finish = () => {
-    const done = progress;
-    const logged = finishIteration();
-    if (logged === 0) return;
-    // The toast lets the time be corrected; `current` is what is logged now.
-    let current = logged;
-    toast.custom(
-      (id) => (
-        <FinishIterationToast
-          getLogged={() => current}
-          onChange={(minutes) => {
-            if (minutes > current) logTime(minutes - current);
-            else unlogTime(current - minutes);
-            current = minutes;
-          }}
-          onUndo={() => {
-            undoFinishIteration(current, done);
-            toast.dismiss(id);
-          }}
-          onClose={() => toast.dismiss(id)}
-        />
-      ),
-      // A fresh id each time: a reused one would keep the old field value.
-      {
-        id: `finish-iteration-${Date.now()}`,
-        duration: 15000,
-        position: "bottom-left",
-      }
-    );
-  };
-
   return (
-    <div className="flex h-6 items-center gap-1.5">
-      {Array.from({ length: boxes }, (_, i) => (
-        <button
-          type="button"
-          key={`box-${i}`}
-          aria-label="Fill the next box, shift to empty the last one"
-          onClick={step}
-          className={cn(
-            markStyles,
-            progress >= (i + 1) * ITERATION_ADD && filledStyles
-          )}
-        />
-      ))}
-      {circles > 0 && (
-        <button
-          type="button"
-          aria-label="Fill the next box, shift to empty the last one"
-          onClick={step}
-          className={cn(
-            markStyles,
-            "w-3 rounded-full",
-            progress >= minutes && filledStyles
-          )}
-        />
-      )}
+    <div className="flex min-h-16 items-center gap-3 rounded-xl bg-card px-6 py-4 shadow-soft">
       {editing ? (
         <Input
           autoFocus
-          aria-label="Iteration length, for example 1.5h or 45m"
-          defaultValue={formatIterationLabel(minutes)}
-          className="h-6 w-16 text-xs"
+          aria-label="Iteration amount, for example 3r 1p. r is a round, p a pomo, q a quick"
+          placeholder="3r 1p q"
+          defaultValue={formatIterationSpec(minutes)}
+          className="h-8 w-32 text-sm"
           onFocus={(e) => e.currentTarget.select()}
           onBlur={(e) => commit(e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -119,11 +72,25 @@ export function IterationBar() {
       ) : (
         <button
           type="button"
-          aria-label={`Iteration length ${formatIterationLabel(minutes)}. Click to change`}
+          aria-label="Set the iteration amount"
+          title="Set the amount (e)"
           onClick={() => setEditing(true)}
-          className="pt-px font-mono text-xs text-muted-foreground hover:text-foreground"
+          className="flex items-center gap-2"
         >
-          {formatIterationLabel(minutes)}
+          {marks.length === 0 ? (
+            <span className="h-3.5 w-10 rounded-full border border-dashed border-primary/35" />
+          ) : (
+            marks.map((mark, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "block border",
+                  shapes[mark.kind],
+                  stages[markStageList[i] ?? 0]
+                )}
+              />
+            ))
+          )}
         </button>
       )}
       <button
@@ -131,23 +98,29 @@ export function IterationBar() {
         disabled={progress === 0}
         title={
           progress === 0
-            ? "Fill a box with i first"
-            : `Finish iteration: log ${formatMinutes(progress)} and start over`
+            ? "Advance a mark with i first"
+            : `Finish iteration (f): log ${formatMinutes(progress)} and start over`
         }
         aria-label="Finish iteration"
         onClick={finish}
-        className="text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:hover:text-muted-foreground"
+        className="ml-1 grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
       >
-        <Flag className="size-3.5" />
+        <Flag className="size-4" />
       </button>
+      <ArrowRight className="size-4 text-muted-foreground" />
+      <input
+        aria-label="What is next"
+        placeholder="What is next…"
+        value={nextHint}
+        onChange={(e) => setNextHint(e.currentTarget.value)}
+        className="field-sizing-content min-w-24 bg-transparent text-base outline-none placeholder:text-muted-foreground"
+      />
       {soon && (
         <CalendarClock
           aria-label={`Event soon: ${soon.event.rawTime} ${soon.event.name}`}
           className={cn(
-            "size-3.5",
-            soon.minutesUntil <= 10
-              ? "text-orange-500"
-              : "text-muted-foreground"
+            "ml-auto size-4",
+            soon.minutesUntil <= 10 ? "text-warning" : "text-muted-foreground"
           )}
         >
           <title>{`${soon.event.rawTime} ${soon.event.name}`}</title>

@@ -56,7 +56,7 @@ export function DayBattery() {
           autoFocus
           aria-label="Start time for today"
           defaultValue={startTime}
-          className="h-6 w-24 text-xs"
+          className="h-8 w-28 text-sm"
           onChange={(e) => commit(e.currentTarget, setStartTime)}
           onKeyDown={onKeyDown}
         />
@@ -65,7 +65,7 @@ export function DayBattery() {
           type="time"
           aria-label="Finish time for today"
           defaultValue={endTime}
-          className="h-6 w-24 text-xs"
+          className="h-8 w-28 text-sm"
           onChange={(e) => commit(e.currentTarget, setEndTime)}
           onKeyDown={onKeyDown}
         />
@@ -78,18 +78,18 @@ export function DayBattery() {
       type="button"
       aria-label="Time left today. Click to set the start and finish times"
       onClick={() => setEditing({ startTime, endTime })}
-      className="flex items-center gap-2"
+      className="flex h-9 items-center gap-1.5 rounded-full bg-card px-4 shadow-soft dark:bg-secondary"
     >
-      <span className="h-3 w-[150px] border border-foreground/40 p-px">
+      <span className="h-2.5 w-[150px] rounded-full bg-muted p-px">
         <span
           className={cn(
-            "block h-full transition-[width,background-color] duration-500",
-            warn ? "bg-orange-500" : "bg-foreground/70"
+            "block h-full rounded-full transition-[width,background-color] duration-500",
+            warn ? "bg-warning" : "bg-primary"
           )}
           style={{ width: `${remaining * 100}%` }}
         />
       </span>
-      <span className="h-1.5 w-0.5 bg-foreground/40" />
+      <span className="h-1.5 w-1 rounded-full bg-foreground/20" />
     </button>
   );
 }

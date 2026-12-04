@@ -26,8 +26,8 @@ import {
 } from "lucide-react";
 
 const cardStyles = tw`
-  flex items-center justify-between gap-3 bg-card px-3 py-2.5 shadow-xs
-  ring-1 ring-foreground/5 transition-[background-color,box-shadow]
+  flex items-center justify-between gap-4 rounded-xl bg-card px-6 py-4
+  shadow-soft transition-[background-color,box-shadow]
 `;
 
 const linkRegex = /\b(?:https?:\/\/|www\.)[^\s]+/gi;
@@ -89,14 +89,14 @@ export function BacklogTaskCard({
       ref={cardRef}
       className={cn(
         cardStyles,
-        isQueued && "ring-foreground/30",
-        isSelected && "bg-accent ring-foreground/40"
+        isQueued && "ring-1 ring-primary/25",
+        isSelected && "shadow-soft-lg ring-2 ring-primary/60"
       )}
       onClick={onSelect}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-sm font-medium">{task.name}</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-base font-medium">{task.name}</p>
           {isQueued && (
             <Badge>
               <ListChecks data-icon="inline-start" />
@@ -111,7 +111,7 @@ export function BacklogTaskCard({
               <span>{formatMinutes(facts.remainingMinutes)} left</span>
             )}
             {ready && (
-              <span className="text-orange-500">
+              <span className="text-warning">
                 ready since{" "}
                 {new Date(task.snoozeUntil!).toLocaleTimeString([], {
                   hour: "2-digit",
@@ -122,12 +122,12 @@ export function BacklogTaskCard({
           </p>
         )}
         {task.description && (
-          <p className="text-xs wrap-break-word text-muted-foreground">
+          <p className="text-sm wrap-break-word text-muted-foreground">
             {truncateLinks(task.description)}
           </p>
         )}
         {suggestion && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-accent/60 py-1.5 pr-1.5 pl-4 text-sm text-accent-foreground">
             <span>AI: {suggestion.why}</span>
             <Button
               size="xs"
@@ -161,10 +161,14 @@ export function BacklogTaskCard({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-1">
         {onToggleQueue && (
           <Button
-            variant={isQueued ? "secondary" : "ghost"}
+            variant="ghost"
+            className={cn(
+              isQueued &&
+                "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground"
+            )}
             size="icon-sm"
             title={isQueued ? "Remove from queue" : "Add to queue"}
             onClick={stop(onToggleQueue)}
@@ -234,7 +238,7 @@ export function BacklogTaskCard({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="ml-2 hover:text-destructive"
+            className="ml-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             onClick={stop(onDelete)}
           >
             <Trash2 />

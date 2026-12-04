@@ -5,8 +5,8 @@ import { Pencil, Trash2 } from "lucide-react";
 import { formatDuration, isEventBehind } from "./timeline-utils";
 
 const rowStyles = tw`
-  flex items-center justify-between gap-4 bg-card px-4 py-3 shadow-xs
-  ring-1 ring-foreground/5
+  flex items-center justify-between gap-4 rounded-xl bg-card px-6 py-4
+  shadow-soft
 `;
 
 type Props = {
@@ -18,24 +18,24 @@ type Props = {
 export const TimelineEventRow = ({ event, onEdit, onDelete }: Props) => {
   return (
     <div className={cn(rowStyles, isEventBehind(event) && "opacity-35")}>
-      <div className="flex items-baseline gap-4">
-        <span className="w-12 font-mono text-sm tabular-nums">
+      <div className="flex items-center gap-5">
+        <span className="w-16 rounded-full bg-accent px-2.5 py-1 text-center font-mono text-sm text-accent-foreground tabular-nums">
           {event.rawTime}
         </span>
         <div>
-          <p className="text-sm font-medium">{event.name}</p>
+          <p className="text-base font-medium">{event.name}</p>
           <p className="font-mono text-xs text-muted-foreground">
             {formatDuration(event.durationMinutes)}
           </p>
         </div>
       </div>
       <div className="flex gap-1">
-        <Button variant="ghost" size="icon-xs" onClick={() => onEdit(event)}>
+        <Button variant="ghost" size="icon-sm" onClick={() => onEdit(event)}>
           <Pencil />
         </Button>
         <Button
           variant="ghost"
-          size="icon-xs"
+          size="icon-sm"
           className="hover:text-destructive"
           onClick={() => onDelete(event)}
         >

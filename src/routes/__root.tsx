@@ -1,5 +1,6 @@
 import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
+import { ClientOnlyDialog } from "@/components/shell/client-only-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import {
   Tooltip,
@@ -23,6 +24,7 @@ import {
 } from "@tanstack/react-router";
 import {
   Bell,
+  CalendarClock,
   CalendarDays,
   CalendarPlus,
   ClipboardList,
@@ -36,8 +38,8 @@ import { resetNotificationTimes } from "@/lib/notifications/notifications-utils.
 type FullPath = FileRouteTypes["fullPaths"];
 
 const navbarStyles = tw`
-  fixed inset-y-0 left-0 z-20 hidden w-12 flex-col items-center
-  justify-between bg-sidebar py-2 sm:flex
+  fixed top-4 bottom-4 left-4 z-20 hidden w-16 flex-col items-center
+  justify-between rounded-full bg-sidebar py-4 shadow-soft sm:flex
 `;
 
 const NavItem = ({
@@ -61,9 +63,13 @@ const NavItem = ({
       <TooltipTrigger
         render={
           <Button
-            variant={active ? "secondary" : "ghost"}
-            size="icon-sm"
-            className={cn(!active && "text-muted-foreground")}
+            variant="ghost"
+            size="icon"
+            className={cn(
+              active
+                ? "bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground"
+                : "text-muted-foreground"
+            )}
             onClick={() => onNavigate(to)}
           />
         }
@@ -86,7 +92,7 @@ const ThemeToggle = () => {
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             className="text-muted-foreground"
             onClick={toggleTheme}
           />
@@ -107,6 +113,7 @@ const NewDayButton = () => {
   const setNotifications = useNotificationsStore((s) => s.setNotifications);
   const tasks = useBacklogStore((s) => s.tasks);
   const removeTask = useBacklogStore((s) => s.removeTask);
+  const updateTask = useBacklogStore((s) => s.updateTask);
   const startNewDayCounters = useDayStore((s) => s.startNewDay);
 
   const startNewDay = () => {
@@ -114,6 +121,9 @@ const NewDayButton = () => {
     startNewDayCounters();
     setNotifications(resetNotificationTimes(notifications));
     tasks.filter((t) => t.isDone).forEach((task) => removeTask(task.id));
+    tasks
+      .filter((t) => t.isPostponed && !t.isDone)
+      .forEach((task) => updateTask({ ...task, isPostponed: false }));
   };
 
   return (
@@ -122,7 +132,7 @@ const NewDayButton = () => {
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             className="text-muted-foreground"
             onClick={startNewDay}
           />
@@ -132,7 +142,10 @@ const NewDayButton = () => {
       </TooltipTrigger>
       <TooltipContent side="right">
         New day
-        <span className="opacity-60"> · clears done items, resets times</span>
+        <span className="opacity-60">
+          {" "}
+          · clears done items, unpostpones tasks, resets times
+        </span>
       </TooltipContent>
     </Tooltip>
   );
@@ -145,7 +158,7 @@ const NavbarContents = () => {
 
   return (
     <nav className={navbarStyles}>
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-2">
         <NavItem
           to="/"
           icon={CalendarDays}
@@ -163,6 +176,14 @@ const NavbarContents = () => {
           onNavigate={go}
         />
         <NavItem
+          to="/events"
+          icon={CalendarClock}
+          label="Events"
+          shortcut="o"
+          pathname={pathname}
+          onNavigate={go}
+        />
+        <NavItem
           to="/notifications"
           icon={Bell}
           label="Notifications"
@@ -173,7 +194,7 @@ const NavbarContents = () => {
         <ShortcutsHover pathname={pathname} />
       </div>
 
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-2">
         <NewDayButton />
         <ThemeToggle />
       </div>
@@ -184,11 +205,12 @@ const NavbarContents = () => {
 const RootLayout = () => (
   <ThemeProvider defaultTheme="dark">
     <TooltipProvider delay={300}>
-      <Toaster position="bottom-right" offset={{ left: 64 }} />
+      <ClientOnlyDialog />
+      <Toaster position="bottom-right" offset={{ left: 104 }} />
       <ShortcutsProvider>
         <RootController>
           <NavbarContents />
-          <main className="min-h-svh p-4 sm:pl-16">
+          <main className="min-h-svh px-5 py-6 sm:py-8 sm:pr-10 sm:pl-30">
             <Outlet />
           </main>
         </RootController>

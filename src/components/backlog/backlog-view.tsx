@@ -18,10 +18,9 @@ import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
 import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
 import { Window as W, type UiWindow } from "@/shared-lib/shortcuts/window";
-import { Button } from "@/components/ui/button";
+import { TimelineSectionHeader } from "@/components/timeline/timeline-section-header";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
-import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BacklogModal } from "./backlog-modal";
 import { BacklogOverview } from "./backlog-overview";
@@ -30,6 +29,62 @@ import { BacklogPostponedOrDone } from "./backlog-postponed-or-done";
 import { BacklogTaskCard } from "./backlog-task-card";
 import { TagHelpDrawer } from "./task-tags-field";
 import { useBacklogShortcuts } from "./use-backlog-shortcuts";
+
+// Few tasks get a tidy shape: centered, side by side, a triangle, a rectangle.
+const DOT_SHAPES: Record<number, [number, number][]> = {
+  1: [[50, 50]],
+  2: [
+    [34, 50],
+    [66, 50],
+  ],
+  3: [
+    [50, 28],
+    [33, 70],
+    [67, 70],
+  ],
+  4: [
+    [33, 30],
+    [67, 30],
+    [33, 70],
+    [67, 70],
+  ],
+};
+
+// From five on the dots sit in a fixed scatter: it looks random but never
+// jumps around between renders.
+const DOT_SPOTS: [number, number][] = [
+  [30, 35],
+  [72, 62],
+  [48, 18],
+  [18, 70],
+  [84, 24],
+  [56, 80],
+  [10, 40],
+  [66, 40],
+  [38, 58],
+  [90, 78],
+  [26, 12],
+  [78, 8],
+];
+
+// The task count as accent dots in the corner box, one per task.
+function CountDots({ count }: { count: number }) {
+  return (
+    <span
+      role="img"
+      aria-label={`${count} tasks`}
+      className="absolute top-4 right-4 h-12 w-16 rounded-lg bg-accent"
+    >
+      {(DOT_SHAPES[count] ?? DOT_SPOTS.slice(0, count)).map(([x, y], i) => (
+        <span
+          key={i}
+          className="absolute size-2 -translate-1/2 rounded-full bg-primary"
+          style={{ left: `${x}%`, top: `${y}%` }}
+        />
+      ))}
+    </span>
+  );
+}
 
 export function BacklogView() {
   const tasks = useBacklogStore((s) => s.tasks);
@@ -53,7 +108,7 @@ export function BacklogView() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const [tab, setTab] = useState<BacklogTab>("check");
+  const [tab, setTab] = useState<BacklogTab | null>(null);
 
   const hints = useHintsStore((s) => s.hints);
   const dismissed = useHintsStore((s) => s.dismissed);
@@ -103,13 +158,18 @@ export function BacklogView() {
       ),
     [active, timelineItems, endTime, nowTick]
   );
+
   const over = summary.plannedMinutes - summary.freeMinutes;
 
   const tabCounts = Object.fromEntries(
     BACKLOG_TABS.map((t) => [t.id, byTab[t.id].length])
   ) as Record<BacklogTab, number>;
 
-  const sectionTasks = byTab[tab];
+  // `tab === null` shows the grid of tiles instead of a task list.
+  const sectionTasks = useMemo(
+    () => (tab === null ? [] : byTab[tab]),
+    [tab, byTab]
+  );
   // The editor lives in the card's place; if the task left this tab (it woke
   // up, got snoozed, was removed) there is nothing left to edit.
   const editingId =
@@ -123,7 +183,13 @@ export function BacklogView() {
     setEditingId(null);
   };
 
+  const closeTab = () => {
+    setTab(null);
+    setEditingId(null);
+  };
+
   const changeTab = (delta: 1 | -1) => {
+    if (tab === null) return;
     const index = BACKLOG_TABS.findIndex((t) => t.id === tab);
     const next = BACKLOG_TABS[index + delta];
     if (next) openTab(next.id);
@@ -252,6 +318,8 @@ export function BacklogView() {
     toggleQueue,
     changeTab,
     openTabAt,
+    inTab: tab !== null,
+    closeTab,
   });
 
   const setCardRef = (id: number) => (el: HTMLDivElement | null) => {
@@ -266,23 +334,21 @@ export function BacklogView() {
         onSubmit={handleSubmit}
       />
 
-      <div className="sticky top-0 z-10 -mx-4 mb-4 flex items-center justify-between gap-4 bg-background/90 px-4 py-2 backdrop-blur-sm">
-        <h2 className="text-lg font-semibold tracking-wider uppercase">
-          Backlog
-        </h2>
-        <div className="flex items-center gap-2">
-          <Button size="xs" variant="outline" onClick={openModal}>
-            <Plus data-icon="inline-start" />
-            New
-          </Button>
-        </div>
-      </div>
+      <TimelineSectionHeader
+        title="Backlog"
+        hint=""
+        buttonLabel="New"
+        onButtonClick={openModal}
+      />
 
-      <div className="flex max-w-4xl flex-col gap-3">
-        <div className="flex items-center gap-3 font-mono text-xs">
+      <div className="flex max-w-4xl flex-col gap-4">
+        <div className="flex items-center gap-3 text-sm tabular-nums">
           <span
             className={cn(
-              over > 0 ? "text-orange-500" : "text-muted-foreground"
+              "rounded-full px-4 py-1.5",
+              over > 0
+                ? "bg-warning/15 text-warning"
+                : "bg-card text-muted-foreground shadow-soft"
             )}
           >
             {formatMinutes(summary.plannedMinutes)} planned of{" "}
@@ -291,34 +357,54 @@ export function BacklogView() {
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-foreground/10 text-xs">
-          {BACKLOG_TABS.map((t, i) => (
+        {tab === null ? (
+          <div className="grid grid-cols-2 items-start gap-4">
+            {BACKLOG_TABS.map((t, i) => {
+              const count = byTab[t.id].length;
+              const empty = count === 0 && t.id !== "check";
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => openTab(t.id)}
+                  className={cn(
+                    "relative flex w-full items-start rounded-xl px-6 text-left transition-[box-shadow,background-color,color,translate] outline-none focus-visible:ring-4 focus-visible:ring-ring/20",
+                    empty
+                      ? "h-14 items-center bg-card/50 text-muted-foreground hover:bg-card hover:text-foreground"
+                      : "h-40 bg-card py-5 shadow-soft hover:-translate-y-0.5 hover:shadow-soft-lg"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex items-center gap-2.5",
+                      empty ? "text-sm" : "text-lg font-semibold tracking-tight"
+                    )}
+                  >
+                    <span className="grid size-6 place-items-center rounded-full bg-muted font-mono text-xs font-normal text-muted-foreground">
+                      {i + 1}
+                    </span>
+                    {t.label}
+                  </span>
+                  {count > 0 && <CountDots count={count} />}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 py-1">
             <button
-              key={t.id}
               type="button"
-              onClick={() => openTab(t.id)}
-              className={cn(
-                "pb-1.5",
-                tab === t.id
-                  ? "border-b-2 border-foreground text-foreground"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
+              onClick={closeTab}
+              className="h-9 rounded-full bg-card px-4 text-sm text-muted-foreground shadow-soft transition-colors hover:bg-accent hover:text-accent-foreground"
             >
-              <span className="mr-1 font-mono text-muted-foreground">
-                {i + 1}
-              </span>
-              {t.label}
-              <span
-                className={cn(
-                  "ml-1 font-mono",
-                  t.id === "must" && byTab.must.length > 0 && "text-orange-500"
-                )}
-              >
-                {byTab[t.id].length}
-              </span>
+              ← Back
             </button>
-          ))}
-        </div>
+            <span className="text-2xl font-semibold tracking-tight">
+              {BACKLOG_TABS.find((t) => t.id === tab)?.label}
+            </span>
+            <Kbd>Esc</Kbd>
+          </div>
+        )}
 
         {tab === "check" && (
           <BacklogOverview
@@ -328,8 +414,8 @@ export function BacklogView() {
           />
         )}
 
-        {sectionTasks.length === 0 && (
-          <p className="text-sm text-muted-foreground">
+        {tab !== null && sectionTasks.length === 0 && (
+          <p className="px-1 text-base text-muted-foreground">
             {tasks.length === 0 ? (
               <>
                 No tasks yet. Press <Kbd>n</Kbd> to add one.
@@ -340,7 +426,7 @@ export function BacklogView() {
           </p>
         )}
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           {sectionTasks.map((task, idx) => {
             if (task.id === editingId) {
               return (

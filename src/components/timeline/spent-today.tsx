@@ -1,13 +1,10 @@
 import { Input } from "@/components/ui/input";
-import {
-  formatIterationLabel,
-  formatMinutes,
-  parseLoggedDuration,
-} from "@/lib/day/day-utils";
+import { formatIterationLabel, parseLoggedDuration } from "@/lib/day/day-utils";
 import { useDayStore } from "@/lib/stores/day-store";
-import { Timer } from "lucide-react";
 import { useState } from "react";
+import { DaySummaryBar } from "./day-summary-bar";
 
+// A bar, gray under about 2h, orange from about 2h, green from about 4h.
 // Only counts time logged by hand when finishing a task, never planned time.
 // Click the value to correct it.
 export function SpentToday() {
@@ -22,8 +19,7 @@ export function SpentToday() {
   };
 
   return (
-    <div className="fixed right-6 bottom-6 z-10 flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
-      <Timer className="size-3" />
+    <div className="fixed right-8 bottom-8 z-10 flex items-center gap-1.5 rounded-full bg-card p-1.5 font-mono text-xs text-muted-foreground shadow-soft">
       {editing ? (
         <Input
           autoFocus
@@ -41,11 +37,11 @@ export function SpentToday() {
       ) : (
         <button
           type="button"
-          title="Click to change"
+          aria-label="Time spent today. Click to change"
           onClick={() => setEditing(true)}
-          className="font-semibold text-foreground tabular-nums hover:underline"
+          className="block rounded-full p-1 hover:bg-muted"
         >
-          {formatMinutes(spent)}
+          <DaySummaryBar minutes={spent} />
         </button>
       )}
     </div>
