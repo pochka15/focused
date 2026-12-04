@@ -1,7 +1,6 @@
 import { SyncButton } from "@/components/shell/sync-button";
 import { BACKLOG_TABS, type BacklogTab } from "@/lib/backlog/task-tags";
 import { useHintsStore } from "@/lib/stores/hints-store";
-import { useSyncStore } from "@/lib/stores/sync-store";
 import { cn } from "@/lib/utils";
 
 const STALE_AFTER_MS = 2 * 60 * 60_000;
@@ -25,8 +24,6 @@ type Props = {
 export function BacklogOverview({ now, tabCounts, onOpenTab }: Props) {
   const hints = useHintsStore((s) => s.hints);
   const status = useHintsStore((s) => s.status);
-  const syncStatus = useSyncStore((s) => s.status);
-  const lastSyncedAt = useSyncStore((s) => s.lastSyncedAt);
 
   const stale = hints
     ? now - Date.parse(hints.generatedAt) > STALE_AFTER_MS
@@ -50,13 +47,6 @@ export function BacklogOverview({ now, tabCounts, onOpenTab }: Props) {
           {stale && " · stale"}
         </span>
         <SyncButton />
-        <span>
-          {syncStatus === "failed"
-            ? "sync failed"
-            : lastSyncedAt !== null
-              ? `synced ${ago(new Date(lastSyncedAt).toISOString(), now)}`
-              : ""}
-        </span>
       </div>
 
       {message && <p className="text-sm text-muted-foreground">{message}</p>}

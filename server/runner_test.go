@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,26 +9,11 @@ import (
 	"time"
 )
 
-func TestFingerprintIgnoresClockFields(t *testing.T) {
-	a := `{"version":1,"sentAt":"A","day":{"now":"10:00","minutesLeft":400,"freeMinutes":300,"plannedMinutes":60},"tasks":[{"id":1}]}`
-	b := `{"version":1,"sentAt":"B","day":{"now":"10:15","minutesLeft":385,"freeMinutes":285,"plannedMinutes":60},"tasks":[{"id":1}]}`
-	c := `{"version":1,"sentAt":"B","day":{"now":"10:15","minutesLeft":385,"freeMinutes":285,"plannedMinutes":75},"tasks":[{"id":1}]}`
-	if fingerprint([]byte(a)) != fingerprint([]byte(b)) {
-		t.Error("clock-only differences should not change the fingerprint")
-	}
-	if fingerprint([]byte(a)) == fingerprint([]byte(c)) {
-		t.Error("a real difference should change the fingerprint")
-	}
-	if fingerprint([]byte("nope")) != "" {
-		t.Error("invalid JSON should give an empty fingerprint")
-	}
-}
-
 // A fake `claude` that records each run and what it got on stdin.
 func fakeClaude(t *testing.T, dir string) string {
 	t.Helper()
 	path := filepath.Join(dir, "fake-claude")
-	script := "#!/bin/sh\ncat >> " + filepath.Join(dir, "stdin.log") + "\necho run >> " + filepath.Join(dir, "runs.log") + "\n"
+	script := "#!/bin/sh\ncat >> " + filepath.Join(dir, "stdin.log") + "\necho run >> " + filepath.Join(dir, "runs.log") + "\necho '```json\n{\"overview\":[{\"kind\":\"focus\",\"text\":\"hi\"}]}\n```'\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -49,64 +35,6 @@ func waitRuns(t *testing.T, dir string, want int) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("expected %d runs, got %d", want, runs(dir))
-}
-
-func TestRunnerRunsOnceForRepeatedStateAndAgainOnChange(t *testing.T) {
-	dir := t.TempDir()
-	prompt := filepath.Join(dir, "prompt.md")
-	if err := os.WriteFile(prompt, []byte("do the thing in {{DATA_DIR}}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r := &runner{
-		dir: dir, cmd: fakeClaude(t, dir), prompt: prompt,
-		debounce: 30 * time.Millisecond, minGap: 0, timeout: 5 * time.Second,
-	}
-	one := []byte(`{"version":1,"sentAt":"A","tasks":[{"id":1}]}`)
-	oneLater := []byte(`{"version":1,"sentAt":"B","tasks":[{"id":1}]}`)
-	two := []byte(`{"version":1,"sentAt":"C","tasks":[{"id":2}]}`)
-
-	r.seed(one)
-	r.notify(oneLater, false) // same as what is on disk: nothing to do
-	time.Sleep(150 * time.Millisecond)
-	if runs(dir) != 0 {
-		t.Fatalf("unchanged state started a run")
-	}
-
-	r.notify(two, false)
-	r.notify(two, false) // a burst counts once
-	waitRuns(t, dir, 1)
-	time.Sleep(150 * time.Millisecond)
-	if got := runs(dir); got != 1 {
-		t.Fatalf("expected 1 run, got %d", got)
-	}
-	stdin, _ := os.ReadFile(filepath.Join(dir, "stdin.log"))
-	if string(stdin) != "do the thing in "+dir {
-		t.Fatalf("prompt not sent on stdin: %q", stdin)
-	}
-
-	r.notify(one, false)
-	waitRuns(t, dir, 2)
-}
-
-func TestRunnerKeepsMinimumGap(t *testing.T) {
-	dir := t.TempDir()
-	prompt := filepath.Join(dir, "prompt.md")
-	if err := os.WriteFile(prompt, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r := &runner{
-		dir: dir, cmd: fakeClaude(t, dir), prompt: prompt,
-		debounce: 10 * time.Millisecond, minGap: 400 * time.Millisecond, timeout: 5 * time.Second,
-	}
-	start := time.Now()
-	r.notify([]byte(`{"version":1,"sentAt":"A","tasks":[{"id":1}]}`), false)
-	waitRuns(t, dir, 1)
-	r.notify([]byte(`{"version":1,"sentAt":"B","tasks":[{"id":2}]}`), false)
-	waitRuns(t, dir, 2)
-	// The gap counts from the start of the first run.
-	if time.Since(start) < 400*time.Millisecond {
-		t.Fatalf("second run came too soon: %s after the first started", time.Since(start))
-	}
 }
 
 func TestLockBlocksAndGoesStale(t *testing.T) {
@@ -133,38 +61,96 @@ func TestLockBlocksAndGoesStale(t *testing.T) {
 	_ = release
 }
 
-func TestForcedAndStaleRuns(t *testing.T) {
+func TestPostStateStartsAgentAndIgnoresRequestsWhileBusy(t *testing.T) {
 	dir := t.TempDir()
 	prompt := filepath.Join(dir, "prompt.md")
-	if err := os.WriteFile(prompt, []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(prompt, []byte("do it"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := &runner{
-		dir: dir, cmd: fakeClaude(t, dir), prompt: prompt,
-		debounce: 20 * time.Millisecond, minGap: time.Hour, timeout: 5 * time.Second,
-		maxAge: time.Hour,
+	// The fake agent takes a moment, like the real one.
+	cmd := filepath.Join(dir, "slow-claude")
+	script := "#!/bin/sh\ncat >> " + filepath.Join(dir, "stdin.log") + "\nsleep 0.3\necho run >> " + filepath.Join(dir, "runs.log") + "\necho '{\"overview\":[],\"suggestions\":[]}'\n"
+	if err := os.WriteFile(cmd, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	state := []byte(`{"version":1,"sentAt":"A","tasks":[{"id":1}]}`)
-	r.seed(state)
+	s := &server{dir: dir, agent: &runner{dir: dir, cmd: cmd, prompt: prompt, timeout: 5 * time.Second}}
+	h := s.routes()
 
-	// No hints.json yet, so the hints count as stale.
-	if r.notify(state, false) == "" {
-		t.Fatal("stale hints should start a run")
+	first := `{"version":1,"sentAt":"A","tasks":[{"id":1}]}`
+	if rec := do(h, "POST", "/state", first, ""); rec.Code != http.StatusAccepted {
+		t.Fatalf("first push: status %d", rec.Code)
 	}
+	// Busy: turned away, and the file the agent reads stays as it was.
+	if rec := do(h, "POST", "/state", `{"version":1,"sentAt":"B","tasks":[]}`, ""); rec.Code != http.StatusConflict {
+		t.Fatalf("push while busy: status %d", rec.Code)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, stateFile)); string(got) != first {
+		t.Fatalf("state was overwritten while busy: %q", got)
+	}
+
 	waitRuns(t, dir, 1)
-	time.Sleep(50 * time.Millisecond)
-
-	// Fresh hints and an unchanged state: nothing.
-	if err := os.WriteFile(filepath.Join(dir, hintsFile), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
+	waitFile(t, filepath.Join(dir, hintsFile))
+	hints, _ := os.ReadFile(filepath.Join(dir, hintsFile))
+	if !strings.Contains(string(hints), `"basedOnSentAt": "A"`) || !strings.Contains(string(hints), `"generatedAt"`) {
+		t.Fatalf("hints.json not stamped by the server: %s", hints)
 	}
-	if got := r.notify(state, false); got != "" {
-		t.Fatalf("fresh hints should not start a run, got %q", got)
-	}
-
-	// Sync button: runs now despite the one-hour gap.
-	if r.notify(state, true) == "" {
-		t.Fatal("forced run should be scheduled")
+	// Give the goroutine a moment to release, then the next push is accepted.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rec := do(h, "POST", "/state", `{"version":1,"sentAt":"C","tasks":[]}`, "")
+		if rec.Code == http.StatusAccepted {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("agent never freed up, last status %d", rec.Code)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	waitRuns(t, dir, 2)
+	stdin, _ := os.ReadFile(filepath.Join(dir, "stdin.log"))
+	if !strings.HasPrefix(string(stdin), "do it") || !strings.Contains(string(stdin), `"sentAt":"A"`) {
+		t.Fatalf("prompt and state not sent on stdin: %q", stdin)
+	}
+}
+
+func TestBadPostFreesTheAgent(t *testing.T) {
+	dir := t.TempDir()
+	s := &server{dir: dir, agent: &runner{dir: dir, cmd: "false", prompt: "x", timeout: time.Second}}
+	h := s.routes()
+	if rec := do(h, "POST", "/state", "nope", ""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d", rec.Code)
+	}
+	release, ok := s.agent.claim()
+	if !ok {
+		t.Fatal("a rejected push must not keep the agent claimed")
+	}
+	release()
+}
+
+func waitFile(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("%s never appeared", path)
+}
+
+func TestBuildHints(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	data, o, s, err := buildHints([]byte("```json\n{\"overview\":[{\"kind\":\"focus\"}]}\n```"), "S1", now)
+	if err != nil || o != 1 || s != 0 {
+		t.Fatalf("fenced reply: %v %d %d", err, o, s)
+	}
+	for _, want := range []string{`"version": 1`, `"generatedAt": "2026-12-04T12:00:00Z"`, `"basedOnSentAt": "S1"`, `"suggestions": []`} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("missing %s in %s", want, data)
+		}
+	}
+	if _, _, _, err := buildHints([]byte("sorry, I cannot"), "S1", now); err == nil {
+		t.Error("a reply without JSON should be rejected")
+	}
 }

@@ -33,13 +33,10 @@ func main() {
 	home, _ := os.UserHomeDir()
 	addr := flag.String("addr", "127.0.0.1:7878", "listen address (keep it on localhost)")
 	dir := flag.String("dir", filepath.Join(home, "Desktop", "focused-data"), "folder for state.json and hints.json")
-	agent := flag.Bool("agent", true, "run `claude -p` when the state changes")
+	agent := flag.Bool("agent", true, "run `claude -p` when the app asks for it")
 	agentCmd := flag.String("agent-cmd", "claude", "the claude executable")
 	agentModel := flag.String("agent-model", "sonnet", "model for the agent, empty for the CLI default")
 	prompt := flag.String("prompt", "agent-prompt.md", "the agent prompt file")
-	debounce := flag.Duration("debounce", 30*time.Second, "quiet time after a change before the agent runs")
-	minGap := flag.Duration("min-gap", 10*time.Minute, "least time between two agent runs")
-	maxAge := flag.Duration("max-age", 30*time.Minute, "hints older than this get re-analysed on the next push, even if nothing changed")
 	flag.Parse()
 
 	if abs, err := filepath.Abs(*dir); err == nil {
@@ -56,12 +53,9 @@ func main() {
 		}
 		s.agent = &runner{
 			dir: *dir, cmd: *agentCmd, model: *agentModel, prompt: promptPath,
-			debounce: *debounce, minGap: *minGap, timeout: 5 * time.Minute, maxAge: *maxAge,
+			timeout: 5 * time.Minute,
 		}
-		if existing, err := os.ReadFile(filepath.Join(*dir, stateFile)); err == nil {
-			s.agent.seed(existing)
-		}
-		log.Printf("agent on: %s, prompt %s, after %s of quiet, at most every %s", *agentCmd, promptPath, *debounce, *minGap)
+		log.Printf("agent on: %s, prompt %s, runs when the app asks (POST /state)", *agentCmd, promptPath)
 	}
 	log.Printf("listening on http://%s, data in %s", *addr, *dir)
 	log.Fatal(http.ListenAndServe(*addr, s.routes()))
@@ -108,13 +102,28 @@ func isLocalOrigin(origin string) bool {
 	return false
 }
 
+// handleState is one operation: store the state, then start the agent on it.
+// While the agent is working the request is ignored (409) and the state file
+// is left alone, because the agent is reading it.
 func (s *server) handleState(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	var release func()
+	if s.agent != nil {
+		var ok bool
+		if release, ok = s.agent.claim(); !ok {
+			log.Printf("push: agent is busy, ignored")
+			http.Error(w, "agent is busy", http.StatusConflict)
+			return
+		}
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxStateSize))
 	if err != nil {
+		if release != nil {
+			release()
+		}
 		http.Error(w, "body too large or unreadable", http.StatusRequestEntityTooLarge)
 		return
 	}
@@ -123,23 +132,28 @@ func (s *server) handleState(w http.ResponseWriter, r *http.Request) {
 		SentAt  string `json:"sentAt"`
 	}
 	if err := json.Unmarshal(body, &head); err != nil || head.Version != apiVersion || head.SentAt == "" {
+		if release != nil {
+			release()
+		}
 		http.Error(w, "expected a ServerState with version 1 and sentAt", http.StatusBadRequest)
 		return
 	}
 	if err := writeAtomic(filepath.Join(s.dir, stateFile), body); err != nil {
+		if release != nil {
+			release()
+		}
 		log.Printf("write state: %v", err)
 		http.Error(w, "could not store state", http.StatusInternalServerError)
 		return
 	}
-	note := "agent off"
-	if s.agent != nil {
-		note = s.agent.notify(body, r.URL.Query().Get("analyze") == "1")
-		if note == "" {
-			note = "unchanged, no agent run"
-		}
+	if release == nil {
+		log.Printf("push: stored state, %d bytes, agent off", len(body))
+		w.WriteHeader(http.StatusNoContent)
+		return
 	}
-	log.Printf("push: stored state, %d bytes, %s", len(body), note)
-	w.WriteHeader(http.StatusNoContent)
+	log.Printf("push: stored state, %d bytes, agent starts now", len(body))
+	go s.agent.run(release)
+	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *server) handleHints(w http.ResponseWriter, r *http.Request) {

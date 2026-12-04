@@ -12,7 +12,8 @@ type HintsState = {
   status: HintsStatus;
   // taskId:taskHash:kind of suggestions the user waved away.
   dismissed: string[];
-  fetchHints: () => Promise<void>;
+  // `quiet` skips the "loading" status, for polling.
+  fetchHints: (quiet?: boolean) => Promise<void>;
   dismiss: (key: string) => void;
 };
 
@@ -23,8 +24,8 @@ export const useHintsStore = create<HintsState>()(
       status: "idle",
       dismissed: [],
 
-      fetchHints: async () => {
-        set({ status: "loading" });
+      fetchHints: async (quiet = false) => {
+        if (!quiet) set({ status: "loading" });
         try {
           const response = await fetch(`${PLANNING_SERVER_URL}/hints`);
           if (response.status === 404) {

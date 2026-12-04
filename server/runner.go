@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -42,203 +40,141 @@ func acquireLock(path string, stale time.Duration) (release func(), ok bool) {
 	return nil, false
 }
 
-// runner starts the planning agent (`claude -p`) when the app sends a state
-// that really changed. It waits for a quiet moment first, never runs twice at
-// once, and keeps a minimum gap between runs.
+// runner runs the planning agent (`claude -p`) when the app asks for it. One
+// run at a time: while the agent works, further requests are turned away.
 type runner struct {
-	dir      string
-	cmd      string
-	model    string
-	prompt   string
-	debounce time.Duration
-	minGap   time.Duration
-	timeout  time.Duration
-	// Hints older than this count as stale: the next state that arrives
-	// starts a run even when nothing changed (time passing alone can make a
-	// postpone suggestion worth giving).
-	maxAge time.Duration
+	dir     string
+	cmd     string
+	model   string
+	prompt  string
+	timeout time.Duration
 
-	mu       sync.Mutex
-	seenHash string
-	lastRun  time.Time
-	timer    *time.Timer
-	running  bool
-	dirty    bool
-	pending  bool // a run is scheduled
-	skipGap  bool // the pending run was asked for by hand
+	mu      sync.Mutex
+	running bool
 }
 
-// fingerprint hashes the parts of a state the agent cares about. Fields that
-// move with the clock on every send (sentAt, the time left today) are left
-// out, so an idle app sending the same state again does not start a run.
-func fingerprint(body []byte) string {
-	var state map[string]any
-	if err := json.Unmarshal(body, &state); err != nil {
-		return ""
-	}
-	delete(state, "sentAt")
-	if day, ok := state["day"].(map[string]any); ok {
-		delete(day, "now")
-		delete(day, "minutesLeft")
-		delete(day, "freeMinutes")
-	}
-	canonical, err := json.Marshal(state) // map keys are sorted
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(canonical)
-	return hex.EncodeToString(sum[:])
-}
-
-// seed remembers the state that is already on disk, so restarting the server
-// or reloading the app with nothing new does not start a run.
-func (r *runner) seed(body []byte) {
+// claim reserves the agent for one run. It reports false when a run is
+// already going (here, or by the scheduled task holding the lock file). The
+// returned release must be called when the run is over.
+func (r *runner) claim() (release func(), ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.seenHash = fingerprint(body)
-}
-
-// notify is called with every accepted state and says why a run was
-// scheduled, or "" when none was. `force` is the Sync button: run now, even
-// if nothing changed and the last run was recent.
-func (r *runner) notify(body []byte, force bool) string {
-	hash := fingerprint(body)
-	if hash == "" {
-		return ""
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	changed := hash != r.seenHash
-	r.seenHash = hash
-	switch {
-	case force:
-		r.skipGap = true
-		r.scheduleLocked(0)
-		return "asked for by hand, agent starts now"
-	case changed:
-		r.scheduleLocked(r.debounce)
-		return "changed, agent starts after a quiet moment"
-	case !r.pending && !r.running && r.hintsStale():
-		r.scheduleLocked(r.debounce)
-		return "unchanged but the hints are old, agent starts after a quiet moment"
-	}
-	return ""
-}
-
-func (r *runner) hintsStale() bool {
-	if r.maxAge <= 0 {
-		return false
-	}
-	info, err := os.Stat(filepath.Join(r.dir, hintsFile))
-	return err != nil || time.Since(info.ModTime()) > r.maxAge
-}
-
-func (r *runner) scheduleLocked(after time.Duration) {
-	if r.timer != nil {
-		r.timer.Stop()
-	}
-	r.pending = true
-	r.timer = time.AfterFunc(after, r.fire)
-}
-
-func (r *runner) fire() {
-	r.mu.Lock()
-	r.pending = false
 	if r.running {
-		r.dirty = true
-		r.mu.Unlock()
-		return
+		return nil, false
 	}
-	if wait := r.minGap - time.Since(r.lastRun); wait > 0 && !r.skipGap {
-		r.scheduleLocked(wait)
-		r.mu.Unlock()
-		return
-	}
-	// The scheduled Claude task uses the same lock file, so the two never
-	// run together.
-	release, ok := acquireLock(filepath.Join(r.dir, lockFile), lockStale)
+	unlock, ok := acquireLock(filepath.Join(r.dir, lockFile), lockStale)
 	if !ok {
-		log.Printf("agent: another run holds %s, trying again later", lockFile)
-		r.scheduleLocked(r.debounce)
-		r.mu.Unlock()
-		return
+		return nil, false
 	}
 	r.running = true
-	r.skipGap = false
-	r.lastRun = time.Now()
-	r.mu.Unlock()
-
-	r.execute()
-	release()
-
-	r.mu.Lock()
-	r.running = false
-	if r.dirty {
-		r.dirty = false
-		r.scheduleLocked(r.debounce)
-	}
-	r.mu.Unlock()
+	return func() {
+		unlock()
+		r.mu.Lock()
+		r.running = false
+		r.mu.Unlock()
+	}, true
 }
 
+// run executes the agent and then releases the claim. Call it in a goroutine.
+func (r *runner) run(release func()) {
+	defer release()
+	r.execute()
+}
+
+// execute sends the prompt plus the stored state to `claude -p` (no tools, no
+// MCP servers: each tool round trip costs seconds), takes the JSON it replies
+// with and stores it as hints.json.
 func (r *runner) execute() {
 	prompt, err := os.ReadFile(r.prompt)
 	if err != nil {
 		log.Printf("agent: cannot read prompt %s: %v", r.prompt, err)
 		return
 	}
+	state, err := os.ReadFile(filepath.Join(r.dir, stateFile))
+	if err != nil {
+		log.Printf("agent: cannot read %s: %v", stateFile, err)
+		return
+	}
+	var head struct {
+		SentAt string `json:"sentAt"`
+	}
+	if err := json.Unmarshal(state, &head); err != nil {
+		log.Printf("agent: %s is not valid JSON: %v", stateFile, err)
+		return
+	}
+	full := string(prompt) + "\n\n## The state\n\n" + string(state) + "\n"
+
 	ctx, cancel := context.WithTimeout(context.Background(), r.timeout)
 	defer cancel()
 
-	// The prompt goes in on stdin: --allowedTools takes several values and
+	// The prompt goes in on stdin, since --tools takes several values and
 	// would swallow a trailing argument.
-	args := []string{"-p", "--allowedTools", "Read,Write,Bash(mv:*)"}
+	args := []string{"-p", "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"}
 	if r.model != "" {
 		args = append(args, "--model", r.model)
 	}
 	c := exec.CommandContext(ctx, r.cmd, args...)
 	c.Dir = r.dir
-	c.Stdin = strings.NewReader(strings.ReplaceAll(string(prompt), "{{DATA_DIR}}", r.dir))
+	c.Stdin = strings.NewReader(full)
+	var stderr strings.Builder
+	c.Stderr = &stderr
 
 	started := time.Now()
 	log.Printf("agent: running %s", r.cmd)
-	out, err := c.CombinedOutput()
-	reply := strings.TrimSpace(string(out))
-	if len(reply) > 300 {
-		reply = reply[:300] + "…"
-	}
+	out, err := c.Output()
+	took := time.Since(started).Round(100 * time.Millisecond)
 	if err != nil {
-		log.Printf("agent: failed after %s: %v: %s", time.Since(started).Round(time.Second), err, reply)
+		log.Printf("agent: failed after %s: %v: %s", took, err, clip(stderr.String()))
 		return
 	}
-	log.Printf("agent: response after %s: %s", time.Since(started).Round(time.Second), reply)
-	r.logHints(started)
+	hints, overview, suggestions, err := buildHints(out, head.SentAt, time.Now())
+	if err != nil {
+		log.Printf("agent: unusable reply after %s: %v: %s", took, err, clip(string(out)))
+		return
+	}
+	if err := writeAtomic(filepath.Join(r.dir, hintsFile), hints); err != nil {
+		log.Printf("agent: cannot write %s: %v", hintsFile, err)
+		return
+	}
+	log.Printf("agent: hints.json written after %s, %d overview lines, %d suggestions", took, overview, suggestions)
 }
 
-// logHints says what the agent left in hints.json, so a run that "succeeded"
-// without writing anything is visible. Counts only, no task text.
-func (r *runner) logHints(started time.Time) {
-	path := filepath.Join(r.dir, hintsFile)
-	info, err := os.Stat(path)
-	if err != nil {
-		log.Printf("agent: no hints.json after the run")
-		return
+func clip(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) > 300 {
+		return s[:300] + "…"
 	}
-	if info.ModTime().Before(started) {
-		log.Printf("agent: hints.json was not updated by this run")
-		return
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		log.Printf("agent: cannot read hints.json: %v", err)
-		return
+	return s
+}
+
+// buildHints turns the agent's reply into the contents of hints.json: the
+// reply must be one JSON object (code fences around it are tolerated), and
+// the server stamps version, generatedAt and basedOnSentAt itself.
+func buildHints(reply []byte, sentAt string, now time.Time) (data []byte, overview, suggestions int, err error) {
+	text := strings.TrimSpace(string(reply))
+	start, end := strings.Index(text, "{"), strings.LastIndex(text, "}")
+	if start < 0 || end < start {
+		return nil, 0, 0, fmt.Errorf("no JSON object in the reply")
 	}
 	var hints struct {
 		Overview    []json.RawMessage `json:"overview"`
 		Suggestions []json.RawMessage `json:"suggestions"`
 	}
-	if err := json.Unmarshal(data, &hints); err != nil {
-		log.Printf("agent: hints.json is not valid JSON: %v", err)
-		return
+	if err := json.Unmarshal([]byte(text[start:end+1]), &hints); err != nil {
+		return nil, 0, 0, err
 	}
-	log.Printf("agent: hints.json updated, %d overview lines, %d suggestions", len(hints.Overview), len(hints.Suggestions))
+	if hints.Overview == nil {
+		hints.Overview = []json.RawMessage{}
+	}
+	if hints.Suggestions == nil {
+		hints.Suggestions = []json.RawMessage{}
+	}
+	data, err = json.MarshalIndent(map[string]any{
+		"version":       apiVersion,
+		"generatedAt":   now.UTC().Format(time.RFC3339),
+		"basedOnSentAt": sentAt,
+		"overview":      hints.Overview,
+		"suggestions":   hints.Suggestions,
+	}, "", "  ")
+	return data, len(hints.Overview), len(hints.Suggestions), err
 }

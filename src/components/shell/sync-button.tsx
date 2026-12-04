@@ -1,28 +1,41 @@
 import { Button } from "@/components/ui/button";
-import { useHintsStore } from "@/lib/stores/hints-store";
 import { useSyncStore } from "@/lib/stores/sync-store";
 import { cn } from "@/lib/utils";
-import { RefreshCw } from "lucide-react";
 
-// Icon-only sync: sends the state to the planning server, then fetches the
-// latest hints.
+const TITLES = {
+  idle: "Ask the AI to analyse the backlog",
+  running: "AI is working…",
+  done: "AI is done",
+  failed: "AI did not answer",
+} as const;
+
+// "AI" button: sends the state and starts the agent. A small dot shows the
+// run: pulsing while it works, green when new hints arrived, red when not.
 export function SyncButton() {
-  const syncStatus = useSyncStore((s) => s.status);
-  const hintsStatus = useHintsStore((s) => s.status);
+  const status = useSyncStore((s) => s.status);
   const syncNow = useSyncStore((s) => s.syncNow);
-
-  const busy = syncStatus === "syncing" || hintsStatus === "loading";
 
   return (
     <Button
-      size="icon-xs"
+      size="xs"
       variant="ghost"
-      aria-label="Sync"
-      title="Sync: send the state, then fetch the latest hints"
-      disabled={busy}
-      onClick={() => void syncNow(true)}
+      aria-label="AI"
+      title={TITLES[status]}
+      onClick={() => void syncNow()}
+      className="font-mono"
     >
-      <RefreshCw className={cn(busy && "animate-spin")} />
+      AI
+      {status !== "idle" && (
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 rounded-full",
+            status === "running" && "animate-pulse bg-muted-foreground",
+            status === "done" && "bg-green-500",
+            status === "failed" && "bg-red-500"
+          )}
+        />
+      )}
     </Button>
   );
 }

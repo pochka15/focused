@@ -80,9 +80,8 @@ export const useTimelineShortcuts = ({
         return true;
       }
       if (key === TIMELINE_SHORTCUTS.sync) {
-        // Same as the Sync button: send the state, run the agent now.
-        const sync = useSyncStore.getState();
-        if (sync.status !== "syncing") void sync.syncNow(true);
+        // Same as the AI button: send the state, run the agent.
+        void useSyncStore.getState().syncNow();
         return true;
       }
       if (key === TIMELINE_SHORTCUTS.newEvent) {
