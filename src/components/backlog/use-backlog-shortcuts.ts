@@ -14,6 +14,7 @@ type Params = {
   postponeTask: (taskId: number) => void;
   toggleQueue: (taskId: number) => void;
   changeTab: (delta: 1 | -1) => void;
+  openTabAt: (index: number) => void;
 };
 
 export function useBacklogShortcuts({
@@ -26,6 +27,7 @@ export function useBacklogShortcuts({
   postponeTask,
   toggleQueue,
   changeTab,
+  openTabAt,
 }: Params) {
   const bh = BACKLOG_SHORTCUTS;
 
@@ -77,6 +79,10 @@ export function useBacklogShortcuts({
         return true;
       }
 
+      if (/^[1-9]$/.test(key)) {
+        openTabAt(Number(key) - 1);
+        return true;
+      }
       if (key === bh.tabNext) {
         changeTab(1);
         return true;

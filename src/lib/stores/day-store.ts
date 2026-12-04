@@ -31,11 +31,14 @@ interface DayState {
   // +1 fills the next box, -1 empties the last filled one.
   stepProgress: (direction: 1 | -1) => void;
   logTime: (minutes: number) => void;
+  // Overwrites today's total, for fixing it by hand.
+  setSpentToday: (minutes: number) => void;
   unlogTime: (minutes: number) => void;
   // Logs the finished part of the iteration as spent time and starts over.
   // Returns the minutes logged (0 when nothing was done).
   finishIteration: () => number;
-  undoFinishIteration: (minutes: number) => void;
+  // `logged` may have been edited down; `progress` is what was filled.
+  undoFinishIteration: (logged: number, progress: number) => void;
 }
 
 export const useDayStore = create<DayState>()(
@@ -104,6 +107,11 @@ export const useDayStore = create<DayState>()(
           state.spentMinutes += minutes;
         }),
 
+      setSpentToday: (minutes) =>
+        set((state) => {
+          state.spentMinutes = Math.max(0, minutes);
+        }),
+
       finishIteration: () => {
         const done = get().progressMinutes;
         if (done <= 0) return 0;
@@ -114,10 +122,10 @@ export const useDayStore = create<DayState>()(
         return done;
       },
 
-      undoFinishIteration: (minutes) =>
+      undoFinishIteration: (logged, progress) =>
         set((state) => {
-          state.spentMinutes = Math.max(0, state.spentMinutes - minutes);
-          state.progressMinutes = Math.min(state.iterationMinutes, minutes);
+          state.spentMinutes = Math.max(0, state.spentMinutes - logged);
+          state.progressMinutes = Math.min(state.iterationMinutes, progress);
         }),
 
       unlogTime: (minutes) =>

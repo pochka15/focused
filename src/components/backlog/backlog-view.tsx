@@ -82,7 +82,7 @@ export function BacklogView() {
         value(a) - value(b);
     byTab.check.sort(by((t) => toTimestamp(t.snoozeUntil) ?? 0));
     byTab.waiting.sort(by((t) => toTimestamp(t.snoozeUntil) ?? 0));
-    for (const id of ["inbox", "must", "small", "rounds", "rest"] as const)
+    for (const id of ["inbox", "must", "small", "todo"] as const)
       byTab[id].sort(by((t) => t.id));
 
     return {
@@ -126,6 +126,11 @@ export function BacklogView() {
   const changeTab = (delta: 1 | -1) => {
     const index = BACKLOG_TABS.findIndex((t) => t.id === tab);
     const next = BACKLOG_TABS[index + delta];
+    if (next) openTab(next.id);
+  };
+
+  const openTabAt = (index: number) => {
+    const next = BACKLOG_TABS[index];
     if (next) openTab(next.id);
   };
 
@@ -246,6 +251,7 @@ export function BacklogView() {
     postponeTask,
     toggleQueue,
     changeTab,
+    openTabAt,
   });
 
   const setCardRef = (id: number) => (el: HTMLDivElement | null) => {
@@ -286,7 +292,7 @@ export function BacklogView() {
         </div>
 
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-b border-foreground/10 text-xs">
-          {BACKLOG_TABS.map((t) => (
+          {BACKLOG_TABS.map((t, i) => (
             <button
               key={t.id}
               type="button"
@@ -298,6 +304,9 @@ export function BacklogView() {
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
+              <span className="mr-1 font-mono text-muted-foreground">
+                {i + 1}
+              </span>
               {t.label}
               <span
                 className={cn(

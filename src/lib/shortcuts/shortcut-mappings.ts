@@ -14,7 +14,9 @@ export const ROOT_SHORTCUTS = {
 
 export const TIMELINE_SHORTCUTS = {
   escape: "Escape",
-  newBacklogTask: "shift+N",
+  newBacklogTask: "n",
+  // Also puts the new task into the current iteration's queue.
+  newQueueTask: "shift+N",
   newEvent: "v",
   openNotes: "m",
   addIteration: "i",

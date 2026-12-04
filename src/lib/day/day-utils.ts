@@ -57,20 +57,26 @@ export const formatMinutes = (minutes: number): string => {
 export const formatIterationLabel = (minutes: number): string =>
   minutes < 60 ? `${minutes}m` : `${Number((minutes / 60).toFixed(2))}h`;
 
-// Accepts "90", "90m", "1.5h", "1h30", "1h 30m" and "1:30". Rounded to the
-// step and capped at the max; null when the text isn't a duration.
-export const parseDuration = (text: string): number | null => {
+// Accepts "90", "90m", "1.5h", "1h30", "1h 30m" and "1:30"; null when the text
+// isn't a duration.
+const parseMinutes = (text: string): number | null => {
   const s = text.trim().toLowerCase().replace(",", ".");
-  let minutes: number | null = null;
-
   const clock = /^(\d+):(\d{1,2})$/.exec(s);
   const hours = /^(\d+(?:\.\d+)?)\s*h\s*(?:(\d+)\s*m?)?$/.exec(s);
   const mins = /^(\d+)\s*m?$/.exec(s);
-  if (clock) minutes = Number(clock[1]) * 60 + Number(clock[2]);
-  else if (hours) minutes = Number(hours[1]) * 60 + Number(hours[2] ?? 0);
-  else if (mins) minutes = Number(mins[1]);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  if (hours) return Math.round(Number(hours[1]) * 60 + Number(hours[2] ?? 0));
+  if (mins) return Number(mins[1]);
+  return null;
+};
 
+// Iteration sizes: rounded to the step and capped at the max.
+export const parseDuration = (text: string): number | null => {
+  const minutes = parseMinutes(text);
   if (minutes === null) return null;
   const snapped = Math.round(minutes / ITERATION_STEP) * ITERATION_STEP;
   return Math.min(ITERATION_MAX, snapped);
 };
+
+// Logged time is exact: to the minute, no cap.
+export const parseLoggedDuration = parseMinutes;

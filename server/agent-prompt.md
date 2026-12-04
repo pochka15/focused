@@ -40,13 +40,13 @@ folder the user's task prompt names.
          minutesLeft, freeMinutes, plannedMinutes },
   events: [{ time, name, minutes, done }],
   tasks: [{ id, hash, name, notes, tackle, tags, tab,
-            priority: "must"|"should"|"maybe",
+            priority: "must"|"should"|"maybe", reward: 1|2|3,
             totalMinutes|null, chunkMinutes|null, spentMinutes,
             remainingMinutes|null, todayMinutes, hiddenUntil|null }] }
 ```
 
 `tab` is one of: `check` (a delayed task whose time has come: time to start
-it), `inbox` (no tags yet), `must`, `small`, `rounds` (shown as "Feature": big tasks done in chunks), `rest`,
+it), `inbox` (no tags yet), `must`, `small`, `todo` (everything else, including big tasks done in chunks),
 `waiting` (delayed, hidden for now). `tackle` and `notes` are free text from the
 user about how to approach a task. All the arithmetic is already done in the
 day and task numbers; do not recompute it.
@@ -90,7 +90,8 @@ day and task numbers; do not recompute it.
 - tags (the most useful kind, at most 8): for EVERY task whose `tags` are empty
   (tab `inbox`). Guess how the user would tag it from its name, `notes` and
   `tackle`. `value` is a full tag line using ONLY these lowercase words
-  separated by spaces: a priority (`must`, `should`, `maybe`), a total time
+  separated by spaces: a priority (`must`, `should`, `maybe`), a reward (`v1` to `v3`, how much it is
+  worth; leave it out for v1), a total time
   (`15m`, `2h`, `1.5h`), `ch-1` (it can be done in rounds of 1 hour), `in-2h`
   or `at-16:00` (start later, not now). Examples: `should 10m`, `should 30m`,
   `must 20m`, `should 4h ch-1.5`, `maybe 1h in-2h`. A `tackle` like "after lunch" suggests

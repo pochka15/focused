@@ -20,7 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 // ─── Form ─────────────────────────────────────────────────────────────────────
 
@@ -43,8 +43,8 @@ type Props = {
   onClose: () => void;
   onSubmit: (values: Omit<BacklogTask, "id">) => void;
   editing?: BacklogTask;
-  // Only the name; new tasks land in the inbox.
-  simple?: boolean;
+  // Title for a new task, e.g. when it goes straight into the iteration.
+  heading?: string;
 };
 
 export function BacklogModal({
@@ -52,10 +52,8 @@ export function BacklogModal({
   onClose,
   onSubmit,
   editing,
-  simple: simpleProp = false,
+  heading = "New task",
 }: Props) {
-  // Latched on open so the closing animation doesn't flip the layout.
-  const [simple, setSimple] = useState(simpleProp);
   const nameRef = useRef<HTMLInputElement>(null);
   useDeferredFocus(nameRef, opened);
   const { values, setValues, reset } = useSimpleForm<BacklogFormValues>(
@@ -65,21 +63,17 @@ export function BacklogModal({
   useEffect(() => {
     if (opened) {
       setValues(defaultValues(editing));
-      setSimple(simpleProp);
     }
-  }, [opened, editing, setValues, simpleProp]);
+  }, [opened, editing, setValues]);
 
   const handleSubmit = () => {
     if (!values.name.trim()) return;
-    const { snoozeUntil } = resolveTaskTimes(
-      simple ? "" : values.tags,
-      editing
-    );
+    const { snoozeUntil } = resolveTaskTimes(values.tags, editing);
     onSubmit({
       name: values.name.trim(),
-      description: simple ? "" : values.description,
-      tags: simple ? "" : values.tags.trim(),
-      tackle: simple ? "" : values.tackle,
+      description: values.description,
+      tags: values.tags.trim(),
+      tackle: values.tackle,
       note: editing?.note ?? "",
       spentMinutes: editing?.spentMinutes ?? 0,
       snoozeUntil,
@@ -111,8 +105,6 @@ export function BacklogModal({
         return true;
       }
 
-      if (inputFocused || simple) return true;
-
       return true;
     },
   });
@@ -127,22 +119,14 @@ export function BacklogModal({
 
   return (
     <Dialog open={opened} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className={simple ? "sm:max-w-xs" : "sm:max-w-xl"}
-        initialFocus={false}
-      >
+      <DialogContent className="sm:max-w-xl" initialFocus={false}>
         <DialogHeader>
           <DialogTitle className="text-sm">
-            {editing ? "Edit task" : simple ? "New inbox task" : "New task"}
+            {editing ? "Edit task" : heading}
           </DialogTitle>
         </DialogHeader>
 
-        <div
-          className={cn(
-            "grid gap-x-6",
-            !simple && "grid-cols-[minmax(0,1fr)_auto]"
-          )}
-        >
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-6">
           <div className="flex min-w-0 flex-col gap-1">
             <Input
               ref={nameRef}
@@ -154,36 +138,32 @@ export function BacklogModal({
                 setValues((v) => ({ ...v, name: e.target.value }))
               }
             />
-            {!simple && (
-              <>
-                <TaskTagsField
-                  value={values.tags}
-                  onChange={(tags) => setValues((v) => ({ ...v, tags }))}
-                />
-                <Textarea
-                  aria-label="Notes"
-                  placeholder="Notes"
-                  rows={1}
-                  className={cn("max-h-32 min-h-0 py-1", fieldStyles)}
-                  value={values.description}
-                  onChange={(e) =>
-                    setValues((v) => ({ ...v, description: e.target.value }))
-                  }
-                />
-                <Textarea
-                  aria-label="Tackle, only the AI reads this"
-                  placeholder="Tackle (AI only): e.g. before 16:00, API first"
-                  rows={1}
-                  className={cn("max-h-32 min-h-0 py-1", fieldStyles)}
-                  value={values.tackle}
-                  onChange={(e) =>
-                    setValues((v) => ({ ...v, tackle: e.target.value }))
-                  }
-                />
-              </>
-            )}
+            <TaskTagsField
+              value={values.tags}
+              onChange={(tags) => setValues((v) => ({ ...v, tags }))}
+            />
+            <Textarea
+              aria-label="Notes"
+              placeholder="Notes"
+              rows={1}
+              className={cn("max-h-32 min-h-0 py-1", fieldStyles)}
+              value={values.description}
+              onChange={(e) =>
+                setValues((v) => ({ ...v, description: e.target.value }))
+              }
+            />
+            <Textarea
+              aria-label="Tackle, only the AI reads this"
+              placeholder="Tackle (AI only): e.g. before 16:00, API first"
+              rows={1}
+              className={cn("max-h-32 min-h-0 py-1", fieldStyles)}
+              value={values.tackle}
+              onChange={(e) =>
+                setValues((v) => ({ ...v, tackle: e.target.value }))
+              }
+            />
           </div>
-          {!simple && <TagHelp />}
+          <TagHelp />
         </div>
 
         <DialogFooter className="items-center">

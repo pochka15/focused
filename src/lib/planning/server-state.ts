@@ -60,6 +60,7 @@ export const buildServerState = ({
         tags: task.tags,
         tab: taskTab(task, now.getTime(), queued.has(task.id)),
         priority: facts.priority,
+        reward: facts.reward,
         totalMinutes: facts.totalMinutes,
         chunkMinutes: facts.chunkMinutes,
         spentMinutes: task.spentMinutes,

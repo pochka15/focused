@@ -5,9 +5,12 @@ import type { BacklogTask } from "@/lib/stores/backlog-store";
 // Tailwind-style task tags: a line of lowercase words, e.g. "must 4h ch-1".
 
 export type TagPriority = "must" | "should" | "maybe";
+export type TagReward = 1 | 2 | 3;
 
 export type ParsedTags = {
   priority: TagPriority;
+  // v1 / v2 / v3: how much finishing it is worth. No word means v1.
+  reward: TagReward;
   // Total time to finish.
   totalMinutes: number | null;
   // Planner hint: it can be sliced into chunks of this size.
@@ -22,9 +25,22 @@ export type ParsedTags = {
 
 const PRIORITIES: Record<string, TagPriority> = {
   must: "must",
+  mu: "must",
   should: "should",
+  sh: "should",
   maybe: "maybe",
+  mb: "maybe",
 };
+
+const REWARDS: Record<string, TagReward> = { v1: 1, v2: 2, v3: 3 };
+
+// The tag line with short words written out ("mu" -> "must"), for display.
+export const expandTags = (text: string): string =>
+  text
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => PRIORITIES[word.toLowerCase()] ?? word)
+    .join(" ");
 
 // "15m", "2h", "1.5h"; a bare number is hours when `bareHours` is set ("ch-1").
 const toMinutes = (text: string, bareHours = false): number | null => {
@@ -42,6 +58,7 @@ const isClock = (text: string) => /^\d{1,2}:\d{2}$/.test(text);
 export const parseTags = (text: string): ParsedTags => {
   const result: ParsedTags = {
     priority: "should",
+    reward: 1,
     totalMinutes: null,
     chunkMinutes: null,
     waitMinutes: null,
@@ -56,7 +73,9 @@ export const parseTags = (text: string): ParsedTags => {
     const [name, ...rest] = word.split("-");
     const value = rest.join("-");
     const priority = PRIORITIES[word];
+    const reward = REWARDS[word];
     if (priority) result.priority = priority;
+    else if (reward) result.reward = reward;
     else if (toMinutes(word) !== null) result.totalMinutes = toMinutes(word);
     else if ((name === "chunk" || name === "ch") && toMinutes(value, true))
       result.chunkMinutes = toMinutes(value, true);
@@ -74,6 +93,7 @@ export const parseTags = (text: string): ParsedTags => {
 export type TaskFacts = {
   tags: ParsedTags;
   priority: TagPriority;
+  reward: TagReward;
   totalMinutes: number | null;
   chunkMinutes: number | null;
   remainingMinutes: number | null;
@@ -99,6 +119,7 @@ export const taskFacts = (
   return {
     tags,
     priority: tags.priority,
+    reward: tags.reward,
     totalMinutes: tags.totalMinutes,
     chunkMinutes: tags.chunkMinutes,
     remainingMinutes: remaining,
@@ -113,8 +134,7 @@ export type BacklogTab =
   | "inbox"
   | "must"
   | "small"
-  | "rounds"
-  | "rest"
+  | "todo"
   | "waiting";
 
 export const BACKLOG_TABS: { id: BacklogTab; label: string }[] = [
@@ -122,8 +142,7 @@ export const BACKLOG_TABS: { id: BacklogTab; label: string }[] = [
   { id: "inbox", label: "Inbox" },
   { id: "must", label: "Must" },
   { id: "small", label: "Small" },
-  { id: "rounds", label: "Feature" },
-  { id: "rest", label: "Rest" },
+  { id: "todo", label: "To-Do" },
   { id: "waiting", label: "Waiting" },
 ];
 
@@ -154,8 +173,7 @@ export const taskTab = (
   if (tags.priority === "must") return "must";
   if (tags.totalMinutes !== null && tags.totalMinutes <= SMALL_MAX_MINUTES)
     return "small";
-  if (tags.chunkMinutes) return "rounds";
-  return "rest";
+  return "todo";
 };
 
 // ─── Resolving in-2h / at-16:00 ───────────────────────────────────────────────

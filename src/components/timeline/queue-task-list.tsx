@@ -9,16 +9,22 @@ import { showUndoNotification } from "@/lib/notifications/show-undo-notification
 import { cn } from "@/lib/utils";
 import { Check, Pencil, RotateCcw, X } from "lucide-react";
 import { SliderTimePicker } from "./slider-time-picker";
-import { buildSliderScale, valueAfterDrag } from "./slider-time-scale";
-import { showsProgressMini, TaskProgressMini } from "./task-progress-mini";
+import {
+  buildSliderScale,
+  showsProgressMini,
+  valueAfterDrag,
+} from "./slider-time-scale";
+import { TaskProgressMini } from "./task-progress-mini";
 import { usePressDrag } from "./use-press-drag";
 
 type RowProps = {
   task: BacklogTask;
+  // 1-based; the number key focuses this card's note.
+  position: number;
   onEdit: (task: BacklogTask) => void;
 };
 
-function QueueTaskRow({ task, onEdit }: RowProps) {
+function QueueTaskRow({ task, position, onEdit }: RowProps) {
   const updateTask = useBacklogStore((s) => s.updateTask);
   const dequeue = useBacklogStore((s) => s.dequeue);
   const enqueue = useBacklogStore((s) => s.enqueue);
@@ -84,23 +90,29 @@ function QueueTaskRow({ task, onEdit }: RowProps) {
         onPointerDown={begin}
         className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-3 pt-3 pb-1 text-left text-sm font-medium select-none"
       >
-        {showsProgressMini(task) && <TaskProgressMini task={task} />}
-        <span className="truncate">{task.name}</span>
-        {task.spentMinutes > 0 && (
+        {showsProgressMini(task) && <TaskProgressMini />}
+        <span className="truncate">
+          {position}. {task.name}
+        </span>
+        {(totalMinutes !== null || task.spentMinutes > 0) && (
           <span
             className={cn(
-              "ml-auto pl-2 font-mono text-xs whitespace-nowrap",
+              "font-normal whitespace-nowrap",
               overMax ? "text-red-500" : "text-muted-foreground"
             )}
           >
-            {formatMinutes(task.spentMinutes)}
-            {totalMinutes !== null && ` / ${formatMinutes(totalMinutes)}`}
+            (
+            {task.spentMinutes > 0
+              ? `${formatMinutes(task.spentMinutes)}${totalMinutes !== null ? ` / ${formatMinutes(totalMinutes)}` : ""}`
+              : formatMinutes(totalMinutes!)}
+            )
           </span>
         )}
       </button>
 
       <div className="group/note flex min-w-0 items-start gap-1 px-3">
         <Textarea
+          data-queue-note={position}
           value={task.note}
           onChange={(e) => updateTask({ ...task, note: e.currentTarget.value })}
           placeholder="Note..."
@@ -164,8 +176,13 @@ export function QueueTaskList({ tasks, onEdit }: Props) {
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      {tasks.map((task) => (
-        <QueueTaskRow key={task.id} task={task} onEdit={onEdit} />
+      {tasks.map((task, i) => (
+        <QueueTaskRow
+          key={task.id}
+          task={task}
+          position={i + 1}
+          onEdit={onEdit}
+        />
       ))}
     </div>
   );

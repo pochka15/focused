@@ -28,13 +28,14 @@ const NAV_SHORTCUTS_SECTION = {
 const TIMELINE_SHORTCUTS_SECTION = {
   title: "Timeline",
   items: [
-    `${TIMELINE_SHORTCUTS.newBacklogTask}: new inbox task`,
+    `${TIMELINE_SHORTCUTS.newBacklogTask}: new task in the backlog`,
+    `${TIMELINE_SHORTCUTS.newQueueTask}: new task in this iteration`,
     `${TIMELINE_SHORTCUTS.newEvent}: new event`,
     `${TIMELINE_SHORTCUTS.addIteration}/${TIMELINE_SHORTCUTS.subtractIteration}: iteration progress +1 / −1 box`,
+    `1-9: focus the note of that task`,
     `${TIMELINE_SHORTCUTS.openNotes}: open notes`,
     `${TIMELINE_SHORTCUTS.quickNote}: quick note`,
     `${TIMELINE_SHORTCUTS.sync}: sync with the planning server`,
-    "hold task name, release on a ring: log time",
   ],
 };
 
@@ -47,6 +48,7 @@ const BACKLOG_SHORTCUTS_SECTION = {
     `${BACKLOG_SHORTCUTS.toggleQueue}/Enter: add to / remove from queue`,
     `${BACKLOG_SHORTCUTS.taskDown}/${BACKLOG_SHORTCUTS.taskUp}/${BACKLOG_SHORTCUTS.taskFirst}/${BACKLOG_SHORTCUTS.taskLast}: task nav`,
     `${BACKLOG_SHORTCUTS.tabPrev}/${BACKLOG_SHORTCUTS.tabNext}: prev/next tab`,
+    `1-9: open that tab`,
   ],
 };
 

@@ -55,18 +55,19 @@ export function TimelineView() {
   const [editedBacklogTask, setEditedBacklogTask] = useState<
     BacklogTask | undefined
   >();
-  const [creatingBacklogTask, setCreatingBacklogTask] = useState(false);
+  // A new task: for the backlog, or straight into this iteration's queue.
+  const [creating, setCreating] = useState<"backlog" | "queue" | null>(null);
 
-  const showBacklogModal =
-    editedBacklogTask !== undefined || creatingBacklogTask;
+  const showBacklogModal = editedBacklogTask !== undefined || creating !== null;
   const closeBacklogModal = () => {
     setEditedBacklogTask(undefined);
-    setCreatingBacklogTask(false);
+    setCreating(null);
   };
   const updateTask = useBacklogStore((s) => s.updateTask);
   const queue = useBacklogStore((s) => s.queue);
   const addTask = useBacklogStore((s) => s.addTask);
   const consumeNextId = useBacklogStore((s) => s.consumeNextId);
+  const enqueue = useBacklogStore((s) => s.enqueue);
   const backlog = useBacklogStore((s) => s.tasks);
 
   const queueTasks = useMemo(() => {
@@ -91,7 +92,8 @@ export function TimelineView() {
     setEditingEvent,
     setEventModalOpen,
     focusNotesTab: () => setActiveTab("notes"),
-    onNewBacklogTask: () => setCreatingBacklogTask(true),
+    onNewBacklogTask: () => setCreating("backlog"),
+    onNewQueueTask: () => setCreating("queue"),
   });
 
   const deleteEventWithUndo = (item: ReturnType<typeof items.find>) => {
@@ -125,14 +127,20 @@ export function TimelineView() {
           } else {
             const id = consumeNextId();
             addTask({ id, ...values });
-            toast.success("Added to inbox", {
-              description: values.name,
-            });
+            if (creating === "queue") enqueue(id);
+            toast.success(
+              creating === "queue"
+                ? "Added to this iteration"
+                : "Added to backlog",
+              { description: values.name }
+            );
           }
           closeBacklogModal();
         }}
         editing={editedBacklogTask}
-        simple={creatingBacklogTask}
+        heading={
+          creating === "queue" ? "New task for this iteration" : "New task"
+        }
       />
       <EventModal
         opened={eventModalOpen}

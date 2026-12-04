@@ -13,6 +13,7 @@ type UseTimelineShortcutsArgs = {
   setEventModalOpen: Dispatch<SetStateAction<boolean>>;
   focusNotesTab: () => void;
   onNewBacklogTask: () => void;
+  onNewQueueTask: () => void;
 };
 
 export const useTimelineShortcuts = ({
@@ -22,6 +23,7 @@ export const useTimelineShortcuts = ({
   setEventModalOpen,
   focusNotesTab,
   onNewBacklogTask,
+  onNewQueueTask,
 }: UseTimelineShortcutsArgs) => {
   const stepProgress = useDayStore((s) => s.stepProgress);
 
@@ -38,6 +40,17 @@ export const useTimelineShortcuts = ({
         return true;
       }
 
+      // 1, 2, 3...: jump to that card's note.
+      if (/^[1-9]$/.test(key)) {
+        const note = document.querySelector<HTMLTextAreaElement>(
+          `[data-queue-note="${key}"]`
+        );
+        if (note) {
+          event.preventDefault();
+          note.focus();
+        }
+        return true;
+      }
       if (key === TIMELINE_SHORTCUTS.quickNote) {
         event.preventDefault();
         quickNoteRef.current?.focus();
@@ -59,6 +72,11 @@ export const useTimelineShortcuts = ({
       if (key === TIMELINE_SHORTCUTS.newBacklogTask) {
         event.preventDefault();
         onNewBacklogTask();
+        return true;
+      }
+      if (key === TIMELINE_SHORTCUTS.newQueueTask) {
+        event.preventDefault();
+        onNewQueueTask();
         return true;
       }
       if (key === TIMELINE_SHORTCUTS.sync) {

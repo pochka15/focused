@@ -11,7 +11,7 @@ import {
 import { formatMinutes } from "@/lib/day/day-utils";
 import { SNOOZE_PRESETS } from "@/lib/backlog/snooze-presets";
 import { isTaskSnoozed } from "@/lib/backlog/backlog-task-utils";
-import { taskFacts } from "@/lib/backlog/task-tags";
+import { expandTags, taskFacts } from "@/lib/backlog/task-tags";
 import type { Suggestion } from "@/lib/planning/planning-types";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { cn, tw } from "@/lib/utils";
@@ -106,7 +106,7 @@ export function BacklogTaskCard({
         </div>
         {(task.tags.trim() !== "" || ready) && (
           <p className="flex flex-wrap items-baseline gap-x-3 font-mono text-xs text-muted-foreground">
-            {task.tags.trim() !== "" && <span>{task.tags}</span>}
+            {task.tags.trim() !== "" && <span>{expandTags(task.tags)}</span>}
             {facts.remainingMinutes !== null && (
               <span>{formatMinutes(facts.remainingMinutes)} left</span>
             )}

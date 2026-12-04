@@ -6,7 +6,8 @@ import type { Ref } from "react";
 
 // Read top-down: the question first, then the words that answer it.
 const TAG_HELP: [string, string][] = [
-  ["must?", "must should maybe"],
+  ["must?", "must (mu) should (sh) maybe (mb)"],
+  ["reward?", "v1 v2 v3"],
   ["how long?", "15m 2h 1.5h"],
   ["in rounds?", "ch-1 chunk-1h"],
   ["start later?", "in-2h at-16:00"],
@@ -33,6 +34,7 @@ export function TagHelp({ className }: { className?: string }) {
 
 const summarize = (tags: ParsedTags): string[] => {
   const parts: string[] = [tags.priority];
+  if (tags.reward > 1) parts.push(`reward v${tags.reward}`);
   if (tags.totalMinutes) parts.push(formatMinutes(tags.totalMinutes));
   if (tags.chunkMinutes)
     parts.push(`rounds of ${formatMinutes(tags.chunkMinutes)}`);

@@ -9,11 +9,14 @@ import {
 import { useDayStore } from "@/lib/stores/day-store";
 import { cn } from "@/lib/utils";
 import { useSoonEvent } from "@/lib/timeline/use-soon-event";
-import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
 import { CalendarClock, Flag } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+import { FinishIterationToast } from "./finish-iteration-toast";
 
-const markStyles = "size-3 border border-foreground/70";
+// A 30 minute box is a rectangle; a trailing 15 is the same, but round.
+const markStyles =
+  "h-3 w-9 border border-foreground/70 hover:border-foreground";
 const filledStyles = "bg-foreground/70";
 
 // Locked time for the next iteration: one box per 30 min, a circle for a
@@ -22,8 +25,11 @@ export function IterationBar() {
   const minutes = useDayStore((s) => s.iterationMinutes);
   const progress = useDayStore((s) => s.progressMinutes);
   const setMinutes = useDayStore((s) => s.setIterationMinutes);
+  const stepProgress = useDayStore((s) => s.stepProgress);
   const finishIteration = useDayStore((s) => s.finishIteration);
   const undoFinishIteration = useDayStore((s) => s.undoFinishIteration);
+  const logTime = useDayStore((s) => s.logTime);
+  const unlogTime = useDayStore((s) => s.unlogTime);
   const [editing, setEditing] = useState(false);
   const soon = useSoonEvent();
 
@@ -36,22 +42,48 @@ export function IterationBar() {
     setEditing(false);
   };
 
+  // Same as the i / shift+I shortcuts.
+  const step = (e: React.MouseEvent) => stepProgress(e.shiftKey ? -1 : 1);
+
   const finish = () => {
+    const done = progress;
     const logged = finishIteration();
     if (logged === 0) return;
-    showUndoNotification(
-      "finish-iteration",
-      `Iteration finished: ${formatMinutes(logged)} logged`,
-      () => undoFinishIteration(logged),
-      "bottom-left"
+    // The toast lets the time be corrected; `current` is what is logged now.
+    let current = logged;
+    toast.custom(
+      (id) => (
+        <FinishIterationToast
+          getLogged={() => current}
+          onChange={(minutes) => {
+            if (minutes > current) logTime(minutes - current);
+            else unlogTime(current - minutes);
+            current = minutes;
+          }}
+          onUndo={() => {
+            undoFinishIteration(current, done);
+            toast.dismiss(id);
+          }}
+          onClose={() => toast.dismiss(id)}
+        />
+      ),
+      // A fresh id each time: a reused one would keep the old field value.
+      {
+        id: `finish-iteration-${Date.now()}`,
+        duration: 15000,
+        position: "bottom-left",
+      }
     );
   };
 
   return (
     <div className="flex h-6 items-center gap-1.5">
       {Array.from({ length: boxes }, (_, i) => (
-        <span
+        <button
+          type="button"
           key={`box-${i}`}
+          aria-label="Fill the next box, shift to empty the last one"
+          onClick={step}
           className={cn(
             markStyles,
             progress >= (i + 1) * ITERATION_ADD && filledStyles
@@ -59,10 +91,13 @@ export function IterationBar() {
         />
       ))}
       {circles > 0 && (
-        <span
+        <button
+          type="button"
+          aria-label="Fill the next box, shift to empty the last one"
+          onClick={step}
           className={cn(
             markStyles,
-            "rounded-full",
+            "w-3 rounded-full",
             progress >= minutes && filledStyles
           )}
         />
