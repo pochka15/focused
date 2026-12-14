@@ -73,6 +73,55 @@ function RepeatsInput({ minutes, onChange }: RepeatsInputProps) {
   );
 }
 
+type TimePartInputProps = {
+  value: number;
+  max: number;
+  label: string;
+  onChange: (value: number) => void;
+};
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function TimePartInput({ value, max, label, onChange }: TimePartInputProps) {
+  const [text, setText] = useState(() => pad2(value));
+  const [focused, setFocused] = useState(false);
+
+  // Only follow external updates (e.g. "Reset times") while not editing.
+  useEffect(() => {
+    if (!focused) setText(pad2(value));
+  }, [value, focused]);
+
+  return (
+    <Input
+      className="h-8 w-12 px-1 text-center font-mono"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={label}
+      value={text}
+      onFocus={(e) => {
+        setFocused(true);
+        e.target.select();
+      }}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, "").slice(-2);
+        setText(digits);
+        if (digits === "") return;
+        const parsed = parseInt(digits, 10);
+        if (parsed <= max) onChange(parsed);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = parseInt(text, 10);
+        const next = Number.isNaN(parsed) ? value : Math.min(parsed, max);
+        onChange(next);
+        setText(pad2(next));
+      }}
+    />
+  );
+}
+
 export function NotificationsView() {
   const notifications = useNotificationsStore((s) => s.notifications);
   const addNotification = useNotificationsStore((s) => s.addNotification);
@@ -127,7 +176,7 @@ export function NotificationsView() {
             <TableRow>
               <TableHead className="w-16">Move</TableHead>
               <TableHead>Name</TableHead>
-              <TableHead className="w-28">HH : MM</TableHead>
+              <TableHead className="w-32">HH : MM</TableHead>
               <TableHead className="w-28">Repeats</TableHead>
               <TableHead className="w-14">Done</TableHead>
               <TableHead>Description</TableHead>
@@ -172,45 +221,23 @@ export function NotificationsView() {
                           notificationName: e.target.value,
                         })
                       }
-                      onKeyDown={(e) => {
-                        if (e.key === "Tab" && !e.shiftKey && isLast) {
-                          e.preventDefault();
-                          handleAddRow();
-                        }
-                      }}
                     />
                   </TableCell>
 
                   <TableCell>
                     <div className="flex items-center gap-1">
-                      <Input
-                        className="h-8 w-10 text-center font-mono"
-                        type="number"
-                        min={0}
+                      <TimePartInput
+                        label="Hours"
                         max={23}
-                        autoComplete="off"
                         value={n.timeH}
-                        onChange={(e) =>
-                          handleFieldChange({
-                            ...n,
-                            timeH: parseInt(e.target.value) || 0,
-                          })
-                        }
+                        onChange={(timeH) => handleFieldChange({ ...n, timeH })}
                       />
                       <span className="font-mono text-muted-foreground">:</span>
-                      <Input
-                        className="h-8 w-10 text-center font-mono"
-                        type="number"
-                        min={0}
+                      <TimePartInput
+                        label="Minutes"
                         max={59}
-                        autoComplete="off"
                         value={n.timeM}
-                        onChange={(e) =>
-                          handleFieldChange({
-                            ...n,
-                            timeM: parseInt(e.target.value) || 0,
-                          })
-                        }
+                        onChange={(timeM) => handleFieldChange({ ...n, timeM })}
                       />
                     </div>
                   </TableCell>
@@ -244,6 +271,12 @@ export function NotificationsView() {
                           notificationDescription: e.target.value || undefined,
                         })
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === "Tab" && !e.shiftKey && isLast) {
+                          e.preventDefault();
+                          handleAddRow();
+                        }
+                      }}
                     />
                   </TableCell>
 
