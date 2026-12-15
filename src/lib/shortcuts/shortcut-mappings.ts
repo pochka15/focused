@@ -48,26 +48,6 @@ export const BACKLOG_SHORTCUTS = {
   tabPrev: "h",
 } as const;
 
-// The tag screens of a new task: a key picks the word, or focuses its field.
-export const BACKLOG_WIZARD_SHORTCUTS = {
-  must: "m",
-  should: "s",
-  maybe: "y",
-  reward1: "1",
-  reward2: "2",
-  reward3: "3",
-  wait: "w",
-  total: "t",
-  chunk: "r",
-} as const;
-
-export const BACKLOG_MODAL_SHORTCUTS = {
-  submit: "Enter",
-  // Adds the task right away, from any screen.
-  forceSubmit: ["ctrl+Enter", "cmd+Enter"],
-  toggleFocus: "ctrl+n",
-} as const;
-
 export const EVENTS_SHORTCUTS = {
   newEvent: "n",
 } as const;

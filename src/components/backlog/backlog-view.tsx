@@ -27,7 +27,6 @@ import { BacklogOverview } from "./backlog-overview";
 import { BacklogTaskEditor } from "./backlog-task-editor";
 import { BacklogPostponedOrDone } from "./backlog-postponed-or-done";
 import { BacklogTaskCard } from "./backlog-task-card";
-import { TagHelpDrawer } from "./task-tags-field";
 import { useBacklogShortcuts } from "./use-backlog-shortcuts";
 
 // Few tasks get a tidy shape: centered, side by side, a triangle, a rectangle.
@@ -327,7 +326,7 @@ export function BacklogView() {
   };
 
   return (
-    <div className={cn(editingId !== null && "pb-72")}>
+    <div>
       <BacklogModal
         opened={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -469,8 +468,6 @@ export function BacklogView() {
           })}
         </div>
       </div>
-
-      {editingId !== null && <TagHelpDrawer />}
 
       <BacklogPostponedOrDone
         postponedTasks={postponedTasks}
