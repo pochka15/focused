@@ -51,16 +51,3 @@ export const valueAfterDrag = (
   const value = scale.start + Math.round(dx / PX_PER_STEP) * SLIDER_STEP;
   return Math.min(scale.top, Math.max(0, value));
 };
-
-// Tasks longer than this take more than one sitting and get a stripe.
-const LONG_TASK_MINUTES = 45;
-
-export const showsProgressMini = (
-  task: Pick<BacklogTask, "tags" | "spentMinutes">
-) => {
-  const { chunkMinutes, totalMinutes } = taskFacts(task);
-  return (
-    chunkMinutes !== null ||
-    (totalMinutes !== null && totalMinutes > LONG_TASK_MINUTES)
-  );
-};

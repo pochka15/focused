@@ -9,12 +9,7 @@ import { showUndoNotification } from "@/lib/notifications/show-undo-notification
 import { cn } from "@/lib/utils";
 import { Check, Pencil, RotateCcw, X } from "lucide-react";
 import { SliderTimePicker } from "./slider-time-picker";
-import {
-  buildSliderScale,
-  showsProgressMini,
-  valueAfterDrag,
-} from "./slider-time-scale";
-import { TaskProgressMini } from "./task-progress-mini";
+import { buildSliderScale, valueAfterDrag } from "./slider-time-scale";
 import { usePressDrag } from "./use-press-drag";
 
 type RowProps = {
@@ -90,7 +85,6 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
         onPointerDown={begin}
         className="flex max-w-xl min-w-0 touch-none items-baseline gap-1.5 self-start px-6 pt-5 pb-1 text-left text-base font-semibold select-none"
       >
-        {showsProgressMini(task) && <TaskProgressMini />}
         <span className="truncate">
           {position}. {task.name}
         </span>

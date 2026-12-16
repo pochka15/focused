@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SyncButton } from "@/components/shell/sync-button";
 import { DayBattery } from "./day-battery";
 import { EventModal } from "./event-modal";
+import { FinishReminder } from "./finish-reminder";
 import { IterationBar } from "./iteration-bar";
 import { QueueTaskList } from "./queue-task-list";
 import { QuickNoteCard } from "./quick-note-card";
@@ -147,6 +148,7 @@ export function TimelineView() {
               value={quickNote}
               onChange={setQuickNote}
             />
+            <FinishReminder />
             <QueueTaskList tasks={queueTasks} onEdit={setEditedBacklogTask} />
           </div>
 

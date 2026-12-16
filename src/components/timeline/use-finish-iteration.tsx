@@ -1,4 +1,5 @@
 import { useDayStore } from "@/lib/stores/day-store";
+import { useFinishReminderStore } from "@/lib/stores/finish-reminder-store";
 import { toast } from "sonner";
 import { FinishIterationToast } from "./finish-iteration-toast";
 
@@ -15,6 +16,7 @@ export function useFinishIteration() {
       useDayStore.getState();
     const logged = finishIteration();
     if (logged === 0) return;
+    useFinishReminderStore.getState().show();
     // The toast lets the time be corrected; `current` is what is logged now.
     let current = logged;
     toast.custom(
