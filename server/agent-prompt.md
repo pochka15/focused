@@ -24,7 +24,7 @@ but the `overview` and `why` texts.
          minutesLeft, freeMinutes, plannedMinutes },
   events: [{ time, name, minutes, done }],
   tasks: [{ id, hash, name, notes, tackle, tags, tab,
-            priority: "must"|"should"|"maybe", reward: 1|2|3,
+            priority: "must"|"should"|"maybe", forMe: boolean,
             totalMinutes|null, chunkMinutes|null, spentMinutes,
             remainingMinutes|null, todayMinutes, hiddenUntil|null }] }
 ```
@@ -38,7 +38,7 @@ day and task numbers; do not recompute it.
 ## Output shape (what you reply)
 
 ```
-{ "overview": [ { "kind": "focus"|"time"|"small", "text": "<one sentence>",
+{ "overview": [ { "kind": "focus"|"time"|"small"|"people", "text": "<one sentence>",
                   "tab": "<optional tab id>" } ],
   "suggestions": [
     { "taskId": <id>, "taskHash": "<the task's hash, copied exactly>",
@@ -50,7 +50,8 @@ day and task numbers; do not recompute it.
 ## Rules for overview
 
 - At most 3 lines, one sentence each, under 120 characters, never a list of
-  task names. Quiet is fine: skip a kind when it has nothing useful to say.
+  task names. When more kinds have something to say, keep people and time
+  first. Quiet is fine: skip a kind when it has nothing useful to say.
 - focus: can the user keep going on the main task (the largest, most
   worked-on one) without distraction? Say so when nothing in the `check` or
   `must` tabs needs them soon; otherwise say what is pressing, naming at most
@@ -63,6 +64,17 @@ day and task numbers; do not recompute it.
 - small: small tasks worth clearing in one gap: give a count and a window (for
   example "before the next meeting") and set `tab` to `small`. Only when there
   are at least 2 and a gap of 15+ minutes.
+- people: "pass the ball early". When an open task (not `waiting`) needs
+  another person before it can move — a meeting or chat to set up, a review
+  someone is waiting for, a question to ask — say whom to ping and why now,
+  so their answer arrives while the user works on something else. Name the
+  person and the task in one sentence, for example "Ask Dana for the API
+  keys now: her answer can arrive while you finish the report." or "Tom is
+  waiting on your review; 30m unblocks him." Read names and verbs in
+  `name`, `notes` and `tackle` (any language: "посидеть с", "review",
+  "MR from", "спросить", "созвон"). At most one line: pick the task where a
+  quick message unblocks the most. Skip it when no task needs anyone.
+  Set `tab` to the tab that holds that task.
 
 ## Rules for suggestions
 
@@ -71,12 +83,13 @@ day and task numbers; do not recompute it.
 - tags (the most useful kind, at most 8): for EVERY task whose `tags` are empty
   (tab `inbox`). Guess how the user would tag it from its name, `notes` and
   `tackle`. `value` is a full tag line using ONLY these lowercase words
-  separated by spaces: a priority (`must`, `should`, `maybe`), a reward (`v1` to `v3`, how much it is
-  worth; leave it out for v1), a total time
-  (`15m`, `2h`, `1.5h`), `ch-1` (it can be done in rounds of 1 hour), `in-2h`
-  or `at-16:00` (start later, not now). Examples: `should 10m`, `should 30m`,
-  `must 20m`, `should 4h ch-1.5`, `maybe 1h in-2h`. A `tackle` like "after lunch" suggests
-  `at-13:00`. Always give a priority and a time when you can guess them; leave
+  separated by spaces: a priority (`must`, `should`, `maybe`), `me` ("thank me
+  later": it moves the user's own goals, health or growth, not only the
+  employer's project; `forMe` in the state), a total time
+  (`15m`, `2h`, `1.5h`), `ch-1` (it can be done in rounds of 1 hour), `at-16:00`
+  (start later, not now; always a clock, worked out from `day.now`). Examples:
+  `should 10m`, `should me 30m`, `must 20m`, `should 4h ch-1.5`,
+  `maybe 1h at-15:30`. A `tackle` like "after lunch" suggests `at-13:00`. Always give a priority and a time when you can guess them; leave
   a word out rather than guess wildly. `why` is a few words.
 - postpone (at most 3): only when `day.plannedMinutes` exceeds
   `day.freeMinutes`, the task's priority is `maybe` or `should` (never

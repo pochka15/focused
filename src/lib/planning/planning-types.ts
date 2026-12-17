@@ -14,8 +14,7 @@ export type ServerStateTask = {
   tags: string;
   tab: BacklogTab;
   priority: "must" | "should" | "maybe";
-  // 1-3, from the v1/v2/v3 tag; 1 when the task has none.
-  reward: 1 | 2 | 3;
+  forMe: boolean;
   totalMinutes: number | null;
   chunkMinutes: number | null;
   spentMinutes: number;
@@ -41,7 +40,7 @@ export type ServerState = {
   tasks: ServerStateTask[];
 };
 
-export type OverviewKind = "focus" | "time" | "small";
+export type OverviewKind = "focus" | "time" | "small" | "people";
 
 export type OverviewLine = {
   kind: OverviewKind;

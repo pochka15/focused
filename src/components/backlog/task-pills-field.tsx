@@ -2,11 +2,12 @@ import {
   isPillValid,
   PILL_HINTS,
   pillLabel,
-  isPriorityComplete,
   PILLS,
+  settlePill,
   type PillKey,
   type Pills,
 } from "@/lib/backlog/task-pills";
+import { FOR_ME_WORD } from "@/lib/backlog/task-tags";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
@@ -18,8 +19,8 @@ type Props = {
 };
 
 // Five pills, one per question, shown as placeholders until answered. Ctrl+J
-// and Ctrl+K move between them (not cyclic), a complete
-// answer jumps on, and every pill is selected when entered.
+// and Ctrl+K move between them (cyclic); answering never moves on by itself,
+// and every pill is selected when entered.
 export function TaskPillsField({ pills, onChange, onExit }: Props) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const [focused, setFocused] = useState<PillKey | null>(null);
@@ -55,13 +56,13 @@ export function TaskPillsField({ pills, onChange, onExit }: Props) {
       e.stopPropagation();
     };
 
-    // Ctrl+J / Ctrl+K step through the pills (not cyclic); the arrow keys
-    // below leave the row. Plain letters are always text.
+    // Ctrl+J / Ctrl+K step through the pills, wrapping around at either end;
+    // the arrow keys below leave the row. Plain letters are always text.
     if (e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === "j" || e.key === "k") {
         handled();
-        const next = index + (e.key === "j" ? 1 : -1);
-        if (next >= 0 && next <= last) focusAt(next);
+        const count = PILLS.length;
+        focusAt((index + (e.key === "j" ? 1 : -1) + count) % count);
       }
       return;
     }
@@ -97,15 +98,10 @@ export function TaskPillsField({ pills, onChange, onExit }: Props) {
         else onExit("up");
         return;
     }
-
-    if (key === "reward" && e.key.length === 1) {
-      handled();
-      if (/^[123]$/.test(e.key)) {
-        set("reward", e.key);
-        if (index < last) focusAt(index + 1);
-      }
-    }
   };
+
+  const answerMe = (typed: string) =>
+    set("me", /[ym+]$/.test(typed.toLowerCase()) ? FOR_ME_WORD : "");
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -134,22 +130,22 @@ export function TaskPillsField({ pills, onChange, onExit }: Props) {
                 "h-8 rounded-full px-3 text-center font-mono text-sm transition-colors outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-primary/60",
                 value === "" ? "bg-muted" : "bg-accent text-accent-foreground",
                 invalid &&
-                  "[&:not(:focus)]:bg-destructive/10 [&:not(:focus)]:text-destructive"
+                  "not-focus:bg-destructive/10 not-focus:text-destructive"
               )}
               onFocus={(e) => {
                 setFocused(key);
                 e.currentTarget.select();
               }}
-              onBlur={() => setFocused((f) => (f === key ? null : f))}
+              onBlur={() => {
+                setFocused((f) => (f === key ? null : f));
+                const settled = settlePill(key, raw);
+                if (settled !== raw) set(key, settled);
+              }}
               onKeyDown={(e) => handleKeyDown(e, key, index)}
               onChange={(e) => {
                 const next = e.target.value;
-                set(key, next);
-                if (
-                  key === "priority" &&
-                  isPriorityComplete(next.toLowerCase())
-                )
-                  focusAt(index + 1);
+                if (key === "me") answerMe(next);
+                else set(key, next);
               }}
             />
           );

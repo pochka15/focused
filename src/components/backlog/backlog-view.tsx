@@ -1,10 +1,14 @@
 import { toTimestamp } from "@/lib/backlog/backlog-task-utils";
+import { normalizeTagLine } from "@/lib/backlog/task-pills";
 import {
   BACKLOG_TABS,
   resolveTaskTimes,
+  tabSections,
   taskHash,
   isWoken,
+  snoozedFor,
   taskTab,
+  withWaitWord,
   type BacklogTab,
 } from "@/lib/backlog/task-tags";
 import { formatMinutes } from "@/lib/day/day-utils";
@@ -21,7 +25,7 @@ import { Window as W, type UiWindow } from "@/shared-lib/shortcuts/window";
 import { TimelineSectionHeader } from "@/components/timeline/timeline-section-header";
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BacklogModal } from "./backlog-modal";
 import { BacklogOverview } from "./backlog-overview";
 import { BacklogTaskEditor } from "./backlog-task-editor";
@@ -164,10 +168,16 @@ export function BacklogView() {
     BACKLOG_TABS.map((t) => [t.id, byTab[t.id].length])
   ) as Record<BacklogTab, number>;
 
-  // `tab === null` shows the grid of tiles instead of a task list.
-  const sectionTasks = useMemo(
-    () => (tab === null ? [] : byTab[tab]),
+  // `tab === null` shows the grid of tiles instead of a task list. A tab may
+  // hold more than its tile counts (Small lists the small musts too), under
+  // subheadings; the cursor walks the flat list in that order.
+  const sections = useMemo(
+    () => (tab === null ? [] : tabSections(tab, byTab)),
     [tab, byTab]
+  );
+  const sectionTasks = useMemo(
+    () => sections.flatMap((s) => s.tasks),
+    [sections]
   );
   // The editor lives in the card's place; if the task left this tab (it woke
   // up, got snoozed, was removed) there is nothing left to edit.
@@ -221,7 +231,7 @@ export function BacklogView() {
     if (suggestion.kind === "postpone") {
       updateTask({ ...task, isPostponed: true });
     } else {
-      const tags = `${task.tags} ${suggestion.value}`.trim();
+      const tags = normalizeTagLine(`${task.tags} ${suggestion.value}`);
       updateTask({
         ...task,
         tags,
@@ -255,14 +265,17 @@ export function BacklogView() {
     }
   }, [focusedTask]);
 
+  // The Snooze button fills in the start-later word; the word is what snoozes.
   const snoozeTask = (task: BacklogTask, minutes: number) => {
-    const snoozeUntil = new Date(Date.now() + minutes * 60_000).toISOString();
-    updateTask({ ...task, snoozeUntil });
+    updateTask({ ...task, ...snoozedFor(task, minutes) });
   };
 
   const clearTaskSnooze = (task: BacklogTask) => {
-    if (!task.snoozeUntil) return;
-    updateTask({ ...task, snoozeUntil: null });
+    updateTask({
+      ...task,
+      tags: withWaitWord(task.tags, null),
+      snoozeUntil: null,
+    });
   };
 
   const deleteWithUndo = (task: BacklogTask) => {
@@ -325,6 +338,46 @@ export function BacklogView() {
     cardRefs.current.set(id, el);
   };
 
+  // One task of the open tab: its card, or the editor in its place.
+  const renderTask = (task: BacklogTask, idx: number) => {
+    if (task.id === editingId) {
+      return (
+        <BacklogTaskEditor
+          task={task}
+          suggestedTags={suggestedTagsFor(task)}
+          onSave={saveEdit}
+          onCancel={() => setEditingId(null)}
+        />
+      );
+    }
+    const suggestion = suggestionFor(task);
+    return (
+      <BacklogTaskCard
+        task={task}
+        isSelected={idx === sectionsWindow.cursor}
+        isQueued={queued.has(task.id)}
+        isReady={!queued.has(task.id) && isWoken(task, nowTick)}
+        cardRef={setCardRef(task.id)}
+        onSelect={() => {
+          setSectionsWindow((w) => W.withCursor(w, idx));
+        }}
+        onEdit={() => startEdit(task)}
+        onToggleQueue={() => toggleQueue(task.id)}
+        onPostpone={() => postponeTask(task.id)}
+        onSnooze={(minutes) => snoozeTask(task, minutes)}
+        onClearSnooze={() => clearTaskSnooze(task)}
+        onDelete={() => deleteWithUndo(task)}
+        suggestion={suggestion}
+        onAcceptSuggestion={() =>
+          suggestion && acceptSuggestion(task, suggestion)
+        }
+        onDismissSuggestion={() =>
+          suggestion && dismissSuggestion(suggestionKey(suggestion))
+        }
+      />
+    );
+  };
+
   return (
     <div>
       <BacklogModal
@@ -367,10 +420,10 @@ export function BacklogView() {
                   type="button"
                   onClick={() => openTab(t.id)}
                   className={cn(
-                    "relative flex w-full items-start rounded-xl px-6 text-left transition-[box-shadow,background-color,color,translate] outline-none focus-visible:ring-4 focus-visible:ring-ring/20",
+                    "relative flex w-full rounded-xl px-6 text-left transition-[box-shadow,background-color,color,translate] outline-none focus-visible:ring-4 focus-visible:ring-ring/20",
                     empty
                       ? "h-14 items-center bg-card/50 text-muted-foreground hover:bg-card hover:text-foreground"
-                      : "h-40 bg-card py-5 shadow-soft hover:-translate-y-0.5 hover:shadow-soft-lg"
+                      : "h-40 items-start bg-card py-5 shadow-soft hover:-translate-y-0.5 hover:shadow-soft-lg"
                   )}
                 >
                   <span
@@ -427,43 +480,21 @@ export function BacklogView() {
 
         <div className="flex flex-col gap-3">
           {sectionTasks.map((task, idx) => {
-            if (task.id === editingId) {
-              return (
-                <BacklogTaskEditor
-                  key={task.id}
-                  task={task}
-                  suggestedTags={suggestedTagsFor(task)}
-                  onSave={saveEdit}
-                  onCancel={() => setEditingId(null)}
-                />
-              );
-            }
-            const suggestion = suggestionFor(task);
+            const heading = sections.find((s) => s.tasks[0] === task)?.label;
             return (
-              <BacklogTaskCard
-                key={task.id}
-                task={task}
-                isSelected={idx === sectionsWindow.cursor}
-                isQueued={queued.has(task.id)}
-                isReady={!queued.has(task.id) && isWoken(task, nowTick)}
-                cardRef={setCardRef(task.id)}
-                onSelect={() => {
-                  setSectionsWindow((w) => W.withCursor(w, idx));
-                }}
-                onEdit={() => startEdit(task)}
-                onToggleQueue={() => toggleQueue(task.id)}
-                onPostpone={() => postponeTask(task.id)}
-                onSnooze={(minutes) => snoozeTask(task, minutes)}
-                onClearSnooze={() => clearTaskSnooze(task)}
-                onDelete={() => deleteWithUndo(task)}
-                suggestion={suggestion}
-                onAcceptSuggestion={() =>
-                  suggestion && acceptSuggestion(task, suggestion)
-                }
-                onDismissSuggestion={() =>
-                  suggestion && dismissSuggestion(suggestionKey(suggestion))
-                }
-              />
+              <Fragment key={task.id}>
+                {heading && (
+                  <h3
+                    className={cn(
+                      "px-1 text-sm font-medium text-muted-foreground",
+                      idx > 0 && "pt-3"
+                    )}
+                  >
+                    {heading}
+                  </h3>
+                )}
+                {renderTask(task, idx)}
+              </Fragment>
             );
           })}
         </div>

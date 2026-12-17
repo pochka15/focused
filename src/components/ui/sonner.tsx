@@ -35,6 +35,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast",
+          actionButton:
+            "h-6! rounded-md! border! border-border! bg-popover! px-2! text-xs! font-medium! text-popover-foreground! hover:bg-muted!",
           // Sonner picks the description colour from its own theme setting;
           // pin it to the app's tokens so it reads on both themes.
           description: "text-muted-foreground!",

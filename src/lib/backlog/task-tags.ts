@@ -5,18 +5,17 @@ import type { BacklogTask } from "@/lib/stores/backlog-store";
 // Tailwind-style task tags: a line of lowercase words, e.g. "must 4h ch-1".
 
 export type TagPriority = "must" | "should" | "maybe";
-export type TagReward = 1 | 2 | 3;
 
 export type ParsedTags = {
   priority: TagPriority;
-  // v1 / v2 / v3: how much finishing it is worth. No word means v1.
-  reward: TagReward;
+  forMe: boolean;
   // Total time to finish.
   totalMinutes: number | null;
   // Planner hint: it can be sliced into chunks of this size.
   chunkMinutes: number | null;
-  // in-2h / w-2h / wait-2h / at-16:00 all mean the same: start working in 2
-  // hours (or at 16:00). The task waits until then.
+  // at-16:00: start working at 16:00; the task waits until then. The form
+  // writes every "start later" as at-HH:MM. in-2h / w-2h / wait-2h (start in
+  // 2 hours) are still read, e.g. from older tags.
   waitMinutes: number | null;
   waitAt: string | null;
   // Words that matched nothing, so typos are visible instead of dropped.
@@ -32,7 +31,7 @@ const PRIORITIES: Record<string, TagPriority> = {
   mb: "maybe",
 };
 
-const REWARDS: Record<string, TagReward> = { v1: 1, v2: 2, v3: 3 };
+export const FOR_ME_WORD = "me";
 
 // The tag line with short words written out ("mu" -> "must"), for display.
 export const expandTags = (text: string): string =>
@@ -58,7 +57,7 @@ const isClock = (text: string) => /^\d{1,2}:\d{2}$/.test(text);
 export const parseTags = (text: string): ParsedTags => {
   const result: ParsedTags = {
     priority: "should",
-    reward: 1,
+    forMe: false,
     totalMinutes: null,
     chunkMinutes: null,
     waitMinutes: null,
@@ -73,9 +72,8 @@ export const parseTags = (text: string): ParsedTags => {
     const [name, ...rest] = word.split("-");
     const value = rest.join("-");
     const priority = PRIORITIES[word];
-    const reward = REWARDS[word];
     if (priority) result.priority = priority;
-    else if (reward) result.reward = reward;
+    else if (word === FOR_ME_WORD) result.forMe = true;
     else if (toMinutes(word) !== null) result.totalMinutes = toMinutes(word);
     else if ((name === "chunk" || name === "ch") && toMinutes(value, true))
       result.chunkMinutes = toMinutes(value, true);
@@ -93,7 +91,7 @@ export const parseTags = (text: string): ParsedTags => {
 export type TaskFacts = {
   tags: ParsedTags;
   priority: TagPriority;
-  reward: TagReward;
+  forMe: boolean;
   totalMinutes: number | null;
   chunkMinutes: number | null;
   remainingMinutes: number | null;
@@ -119,7 +117,7 @@ export const taskFacts = (
   return {
     tags,
     priority: tags.priority,
-    reward: tags.reward,
+    forMe: tags.forMe,
     totalMinutes: tags.totalMinutes,
     chunkMinutes: tags.chunkMinutes,
     remainingMinutes: remaining,
@@ -142,8 +140,8 @@ export const BACKLOG_TABS: { id: BacklogTab; label: string }[] = [
   { id: "inbox", label: "Inbox" },
   { id: "must", label: "Must" },
   { id: "small", label: "Small" },
-  { id: "todo", label: "To-Do" },
-  { id: "waiting", label: "Waiting" },
+  { id: "todo", label: "Rest" },
+  { id: "waiting", label: "Postponed" },
 ];
 
 const SMALL_MAX_MINUTES = 15;
@@ -171,19 +169,94 @@ export const taskTab = (
   if (task.tags.trim() === "") return "inbox";
   const tags = parseTags(task.tags);
   if (tags.priority === "must") return "must";
-  if (tags.totalMinutes !== null && tags.totalMinutes <= SMALL_MAX_MINUTES)
-    return "small";
+  if (isSmall(tags)) return "small";
   return "todo";
 };
 
-// ─── Resolving in-2h / at-16:00 ───────────────────────────────────────────────
+const isSmall = (tags: ParsedTags) =>
+  tags.totalMinutes !== null && tags.totalMinutes <= SMALL_MAX_MINUTES;
+
+// ─── Sections inside a tab ────────────────────────────────────────────────────
+
+export type TabSection = { label: string | null; tasks: BacklogTask[] };
+
+// What a tab shows, in order, under subheadings. The tiles still count each
+// task once (by `taskTab`), but the Small tab also lists the small musts, so
+// it shows everything that fits a short gap.
+export const tabSections = (
+  tab: BacklogTab,
+  byTab: Record<BacklogTab, BacklogTask[]>
+): TabSection[] => {
+  // Each task goes under the first heading whose rule it matches; empty
+  // headings are left out.
+  const split = (
+    tasks: BacklogTask[],
+    rules: [string, (tags: ParsedTags) => boolean][]
+  ): TabSection[] => {
+    const sections = rules.map(([label]) => ({
+      label,
+      tasks: [] as BacklogTask[],
+    }));
+    for (const task of tasks) {
+      const tags = parseTags(task.tags);
+      const index = rules.findIndex(([, rule]) => rule(tags));
+      sections[index === -1 ? sections.length - 1 : index]!.tasks.push(task);
+    }
+    return sections.filter((s) => s.tasks.length > 0);
+  };
+  const always = () => true;
+
+  switch (tab) {
+    case "must":
+      return split(byTab.must, [
+        ["Thank me later", (t) => t.forMe],
+        ["Must", always],
+      ]);
+    case "small":
+      return split(
+        [
+          ...byTab.must.filter((t) => isSmall(parseTags(t.tags))),
+          ...byTab.small,
+        ],
+        [
+          ["Must", (t) => t.priority === "must"],
+          ["The rest", always],
+        ]
+      );
+    case "todo":
+      return split(byTab.todo, [
+        ["Thank me later", (t) => t.forMe],
+        ["Should", (t) => t.priority !== "maybe"],
+        ["Maybe", always],
+      ]);
+    default:
+      return byTab[tab].length > 0 ? [{ label: null, tasks: byTab[tab] }] : [];
+  }
+};
+
+// ─── Start later: at-16:00 ────────────────────────────────────────────────────
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+// The tag word for a moment, e.g. "at-16:30".
+export const waitWordAt = (date: Date): string =>
+  `at-${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+
+const isWaitWord = (word: string) => /^(?:in|at|w|wait)-/.test(word);
+
+// The tag line with its start-later word replaced (or removed, for null).
+export const withWaitWord = (tagLine: string, word: string | null): string =>
+  [...tagLine.split(/\s+/).filter((w) => w && !isWaitWord(w)), word]
+    .filter(Boolean)
+    .join(" ");
 
 const sameWait = (a: ParsedTags, b: ParsedTags) =>
   a.waitMinutes === b.waitMinutes && a.waitAt === b.waitAt;
-// Turns the relative words into an absolute time when a task is saved. A word
-// that did not change keeps the earlier time, so editing a note does not push
-// the start back. A removed word leaves the snooze alone (the Snooze button
-// may have set it).
+
+// The snooze follows the start-later word when a task is saved. A word that
+// did not change keeps the earlier time, so editing a note does not push the
+// start back. A clock that already passed today means tomorrow. No word, no
+// snooze.
 export const resolveTaskTimes = (
   tagLine: string,
   previous: Pick<BacklogTask, "tags" | "snoozeUntil"> | undefined,
@@ -192,16 +265,32 @@ export const resolveTaskTimes = (
   const tags = parseTags(tagLine);
   const before = previous ? parseTags(previous.tags) : null;
 
-  let snoozeUntil = previous?.snoozeUntil ?? null;
   const hasWait = tags.waitMinutes !== null || tags.waitAt !== null;
-  if (hasWait && !(before && sameWait(tags, before))) {
-    const until =
-      tags.waitMinutes !== null
-        ? new Date(now.getTime() + tags.waitMinutes * 60_000)
-        : new Date(clockToTimestamp(tags.waitAt!, "00:00", now));
-    snoozeUntil = until.getTime() > now.getTime() ? until.toISOString() : null;
-  }
-  return { snoozeUntil };
+  if (!hasWait) return { snoozeUntil: null };
+  if (before && sameWait(tags, before))
+    return { snoozeUntil: previous?.snoozeUntil ?? null };
+
+  if (tags.waitMinutes !== null)
+    return {
+      snoozeUntil: new Date(
+        now.getTime() + tags.waitMinutes * 60_000
+      ).toISOString(),
+    };
+  const until = new Date(clockToTimestamp(tags.waitAt!, "00:00", now));
+  if (until.getTime() <= now.getTime()) until.setDate(until.getDate() + 1);
+  return { snoozeUntil: until.toISOString() };
+};
+
+// The Snooze button: the task's tags and snooze with the start-later word set
+// to `minutes` from now.
+export const snoozedFor = (
+  task: Pick<BacklogTask, "tags" | "snoozeUntil">,
+  minutes: number,
+  now: Date = new Date()
+): { tags: string; snoozeUntil: string | null } => {
+  const word = waitWordAt(new Date(now.getTime() + minutes * 60_000));
+  const tags = withWaitWord(task.tags, word);
+  return { tags, ...resolveTaskTimes(tags, task, now) };
 };
 
 // ─── Hash ─────────────────────────────────────────────────────────────────────

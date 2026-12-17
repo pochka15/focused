@@ -34,8 +34,9 @@ type Props = {
 };
 
 // The one task form, used inline on a backlog card and in the dialog: name,
-// five tag pills, notes and tackle. Enter in the name moves to the pills, Enter
-// in a pill (or Cmd/Ctrl+Enter anywhere) saves, Esc cancels.
+// five tag pills, notes and tackle. Enter in the name or a pill (or
+// Cmd/Ctrl+Enter anywhere) saves, so a task typed with no tags lands in the
+// inbox; Esc cancels.
 export function TaskForm({
   task,
   suggestedTags,
@@ -45,7 +46,6 @@ export function TaskForm({
 }: Props) {
   const nameRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
-  const pillsRef = useRef<HTMLDivElement>(null);
   useDeferredFocus(nameRef, true);
 
   const [name, setName] = useState(task?.name ?? "");
@@ -75,9 +75,6 @@ export function TaskForm({
     onSubmit({ name: name.trim(), tags, description, tackle });
   };
 
-  const focusFirstPill = () =>
-    pillsRef.current?.querySelector("input")?.focus();
-
   // A handled key must not reach the document-level shortcuts: the form closes
   // on this very keypress, and the view's shortcuts would then see the same
   // Enter (queue the task) or Escape (leave the group).
@@ -90,15 +87,7 @@ export function TaskForm({
     }
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     const target = e.target as HTMLElement;
-    if (e.metaKey || e.ctrlKey) {
-      e.preventDefault();
-      e.stopPropagation();
-      save();
-    } else if (target === nameRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (name.trim()) focusFirstPill();
-    } else if (target.tagName === "INPUT") {
+    if (e.metaKey || e.ctrlKey || target.tagName === "INPUT") {
       e.preventDefault();
       e.stopPropagation();
       save();
@@ -115,7 +104,7 @@ export function TaskForm({
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <div ref={pillsRef}>
+      <div>
         <TaskPillsField
           pills={pills}
           onChange={setPills}

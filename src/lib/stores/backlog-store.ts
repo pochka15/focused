@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
+import { waitWordAt, withWaitWord } from "@/lib/backlog/task-tags";
 
 export type BacklogTask = {
   id: number;
@@ -86,7 +87,7 @@ export const useBacklogStore = create<BacklogState>()(
     })),
     {
       name: "backlog-storage",
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         nextId: state.nextId,
@@ -151,6 +152,25 @@ export const useBacklogStore = create<BacklogState>()(
             const rest = { ...task } as BacklogTask & { dueAt?: string | null };
             delete rest.dueAt;
             return rest;
+          });
+        }
+        if (version < 7) {
+          // v7: v1/v2/v3 are gone ("me" replaces them), and the start-later
+          // word is the one source of the snooze, always written as at-HH:MM.
+          state.tasks = (state.tasks ?? []).map((task) => {
+            const until = task.snoozeUntil ? new Date(task.snoozeUntil) : null;
+            const waiting = until !== null && until.getTime() > Date.now();
+            const words = task.tags
+              .split(/\s+/)
+              .filter((w) => w && !/^v[123]$/.test(w));
+            return {
+              ...task,
+              tags: withWaitWord(
+                words.join(" "),
+                waiting ? waitWordAt(until) : null
+              ),
+              snoozeUntil: waiting ? task.snoozeUntil : null,
+            };
           });
         }
         return state as BacklogState;

@@ -31,7 +31,7 @@ export function FinishIterationToast({
   };
 
   return (
-    <div className="flex w-96 items-center gap-2 rounded-full bg-popover py-2 pr-2 pl-5 text-sm text-popover-foreground shadow-soft-lg">
+    <div className="relative flex w-96 items-center gap-2 rounded-full bg-popover py-2 pr-3 pl-5 text-sm text-popover-foreground shadow-soft-lg">
       <span className="whitespace-nowrap">Iteration finished, logged</span>
       <Input
         aria-label="Time logged, for example 1h30 or 45m"
@@ -47,14 +47,14 @@ export function FinishIterationToast({
       <Button size="xs" variant="outline" className="ml-auto" onClick={onUndo}>
         Undo
       </Button>
-      <Button
-        size="icon-xs"
-        variant="ghost"
+      <button
+        type="button"
         aria-label="Close"
         onClick={onClose}
+        className="absolute -top-2 -left-2 flex size-6 items-center justify-center rounded-full border border-border bg-popover text-popover-foreground shadow-soft-lg hover:bg-muted"
       >
-        <X />
-      </Button>
+        <X className="size-3.5" />
+      </button>
     </div>
   );
 }
