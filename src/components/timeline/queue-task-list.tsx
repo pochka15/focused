@@ -4,7 +4,6 @@ import { formatMinutes } from "@/lib/day/day-utils";
 import { taskFacts } from "@/lib/backlog/task-tags";
 import type { BacklogTask } from "@/lib/stores/backlog-store";
 import { useBacklogStore } from "@/lib/stores/backlog-store";
-import { useDayStore } from "@/lib/stores/day-store";
 import { showUndoNotification } from "@/lib/notifications/show-undo-notification";
 import { cn } from "@/lib/utils";
 import { Check, Pencil, RotateCcw, X } from "lucide-react";
@@ -24,7 +23,6 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
   const dequeue = useBacklogStore((s) => s.dequeue);
   const enqueue = useBacklogStore((s) => s.enqueue);
   const setSpent = useBacklogStore((s) => s.setSpent);
-  const logTime = useDayStore((s) => s.logTime);
 
   // Done tasks leave the queue (the store does that) and wait in the backlog's
   // done list until the next new day.
@@ -41,7 +39,7 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
     );
   };
 
-  // The slider sets the task's new total; today's total moves by the change.
+  // The slider sets the task's new total; today's total is not touched.
   // The task stays queued so a big task can be advanced iteration by iteration.
   const { session, begin } = usePressDrag((dx, dy) => {
     const total = valueAfterDrag(dx, dy, buildSliderScale(task));
@@ -49,13 +47,11 @@ function QueueTaskRow({ task, position, onEdit }: RowProps) {
     if (total === null || delta === 0) return;
     const previous = task.spentMinutes;
     setSpent(task.id, total);
-    logTime(delta);
     showUndoNotification(
       `log-${task.id}`,
       `"${task.name}" ${delta > 0 ? "+" : "−"}${formatMinutes(Math.abs(delta))} (${formatMinutes(total)} total)`,
       () => {
         setSpent(task.id, previous);
-        logTime(-delta);
       },
       "bottom-left"
     );
